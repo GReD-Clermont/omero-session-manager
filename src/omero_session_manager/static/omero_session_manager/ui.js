@@ -5,17 +5,7 @@
 
 // DOM rendering and UI event handlers.
 
-import {
-  createSession,
-  deleteSessions,
-  endsOn,
-  expiresImmediately,
-  fetchGroups,
-  fetchSessions,
-  fetchUuid,
-  saveDescription,
-  saveTimeout
-} from './session.js'
+import { Session } from './session.js'
 
 const MASK = '\u2022'.repeat(16)
 const REVEAL_MS = 10000
@@ -61,7 +51,7 @@ function uuidCell (row) {
       hide()
       return
     }
-    fetchUuid(row.id).then((uuid) => {
+    row.fetchUuid().then((uuid) => {
       text.textContent = uuid
       showBtn.textContent = 'Hide'
       timer = setTimeout(hide, REVEAL_MS)
@@ -69,7 +59,7 @@ function uuidCell (row) {
   })
 
   copyBtn.addEventListener('click', () => {
-    fetchUuid(row.id)
+    row.fetchUuid()
       .then((uuid) => navigator.clipboard.writeText(uuid))
       .then(() => setStatus('UUID copied to clipboard', false))
       .catch((err) => setStatus(err.message, true))
@@ -95,7 +85,7 @@ function descriptionCell (row) {
     const cancel = el('button', { type: 'button', textContent: 'Cancel' })
 
     save.addEventListener('click', () => {
-      saveDescription(row.id, input.value).then(() => {
+      row.saveDescription(input.value).then(() => {
         setStatus('Session description saved', false)
         return loadSessions()
       }).catch((err) => setStatus(err.message, true))
@@ -170,14 +160,14 @@ function timeoutCell (row, field, payloadField) {
     const cancel = el('button', { type: 'button', textContent: 'Cancel' })
 
     save.addEventListener('click', () => {
-      const proceed = expiresImmediately(row, field, input.value)
+      const proceed = row.expiresImmediately(field, input.value)
         ? confirmImmediateExpiry(row)
         : Promise.resolve(true)
       proceed.then((ok) => {
         if (!ok) {
-          return loadSessions().then(() => null)
+          return loadSessions()
         }
-        return saveTimeout(row.id, payloadField, input.value).then(() => {
+        return row.saveTimeout(payloadField, input.value).then(() => {
           setStatus('Timeout updated', false)
           return loadSessions()
         })
@@ -229,7 +219,7 @@ function renderRows (rows) {
       }),
       el('td', { textContent: row.userAgent || 'n/a' }),
       el('td', { textContent: row.started ? new Date(row.started).toLocaleString() : 'n/a' }),
-      el('td', { textContent: endsOn(row) }),
+      el('td', { textContent: row.endsOn() ? new Date(row.endsOn()).toLocaleString() : 'n/a' }),
       timeoutCell(row, 'timeToLive', 'timeToLiveMinutes'),
       timeoutCell(row, 'timeToIdle', 'timeToIdleMinutes')
     ])
@@ -246,7 +236,7 @@ export function updateRemoveButton () {
 }
 
 export function loadSessions () {
-  return fetchSessions()
+  return Session.fetchSessions()
     .then(renderRows)
     .catch((err) => setStatus(`Load error: ${err.message}`, true))
 }
@@ -256,7 +246,7 @@ export function removeSelected () {
   if (!ids.length || !confirm(`Remove ${ids.length} selected session(s)?`)) {
     return
   }
-  deleteSessions(ids).then((data) => {
+  Session.deleteMany(ids).then((data) => {
     if (data.errors && data.errors.length) {
       setStatus(data.errors.map((e) => e.error).join('; '), true)
     } else if (data.ok) {
@@ -269,7 +259,7 @@ export function removeSelected () {
 }
 
 function loadGroups () {
-  return fetchGroups().then((data) => {
+  return Session.fetchGroups().then((data) => {
     const createGroup = $('create-group')
     createGroup.innerHTML = ''
     data.groups.forEach((name) => {
@@ -311,7 +301,7 @@ export function submitCreate (event) {
     timeToIdleMinutes: $('create-idle').value
   }
   submit.disabled = true
-  createSession(payload).then(() => {
+  Session.create(payload).then(() => {
     closeCreateDialog()
     setStatus('Session created', false)
     return loadSessions()
