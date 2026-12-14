@@ -1,3 +1,6 @@
+#  SPDX-License-Identifier: GPL-2.0-or-later
+#  Copyright (C) 2026 iGReD
+
 import unittest
 from types import SimpleNamespace
 from typing import cast

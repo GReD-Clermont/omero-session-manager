@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ * Copyright (C) 2026 iGReD
+ */
+
 'use strict'
 
 const MASK = '\u2022'.repeat(16)
