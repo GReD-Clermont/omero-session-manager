@@ -72,11 +72,8 @@ export class Session {
       .then((data) => checkOk(data, 'Could not update timeout'))
   }
 
-  endsOn () {
-    if (!this.started || !(this.timeToLive > 0)) {
-      return null
-    }
-    return this.started + this.timeToLive
+  get endsAt () {
+    return (!this.started || !(this.timeToLive > 0)) ? null : this.started + this.timeToLive
   }
 
   static fetchSessions () {

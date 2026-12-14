@@ -219,7 +219,7 @@ function renderRows (rows) {
       }),
       el('td', { textContent: row.userAgent || 'n/a' }),
       el('td', { textContent: row.started ? new Date(row.started).toLocaleString() : 'n/a' }),
-      el('td', { textContent: row.endsOn() ? new Date(row.endsOn()).toLocaleString() : 'n/a' }),
+      el('td', { textContent: row.endsAt ? new Date(row.endsAt).toLocaleString() : 'n/a' }),
       timeoutCell(row, 'timeToLive', 'timeToLiveMinutes'),
       timeoutCell(row, 'timeToIdle', 'timeToIdleMinutes')
     ])
