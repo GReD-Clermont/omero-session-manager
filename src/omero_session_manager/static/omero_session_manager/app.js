@@ -8,9 +8,10 @@
 const MASK = '\u2022'.repeat(16)
 const REVEAL_MS = 10000
 
-const bodyEl = document.getElementById('sessions-body')
 const removeBtn = document.getElementById('remove-selected')
-const selectAll = document.getElementById('select-all')
+
+// Looked up on use so importing this module has no DOM side effects.
+const $ = (id) => document.getElementById(id)
 
 function csrfToken () {
   const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)
@@ -129,8 +130,11 @@ function descriptionCell (row) {
     const cancel = el('button', { type: 'button', textContent: 'Cancel' })
 
     save.addEventListener('click', () => {
-      post(`api/sessions/${row.id}/description/`, { description: input.value }).then((data) => {
-        checkOk(data, 'Could not save description')
+      function saveDescription (id, description) {
+        return post(`api/sessions/${id}/description/`, { description })
+          .then((data) => checkOk(data, 'Could not save description'))
+      }
+      saveDescription(row.id, input.value).then(() => {
         setStatus('Session description saved', false)
         return loadSessions()
       }).catch((err) => setStatus(err.message, true))
@@ -170,15 +174,15 @@ function expiresImmediately (row, field, minutes) {
 }
 
 function confirmImmediateExpiry (row) {
-  const dialog = document.getElementById('ttl-warning-dialog')
+  const dialog = $('ttl-warning-dialog')
   const elapsed = formatDuration(Date.now() - row.started)
-  document.getElementById('ttl-warning-text').textContent =
+  $('ttl-warning-text').textContent =
     `This session started ${elapsed} ago. The new time to live is shorter than that, ` +
     'so the session will be closed immediately' +
     (row.current ? ' and you will be logged out of the current Session Manager.' : '.')
   return new Promise((resolve) => {
-    const confirmBtn = document.getElementById('ttl-warning-confirm')
-    const cancelBtn = document.getElementById('ttl-warning-cancel')
+    const confirmBtn = $('ttl-warning-confirm')
+    const cancelBtn = $('ttl-warning-cancel')
     const finish = (result) => {
       confirmBtn.onclick = cancelBtn.onclick = dialog.oncancel = null
       dialog.close()
@@ -218,11 +222,14 @@ function timeoutCell (row, field, payloadField) {
         if (!ok) {
           return loadSessions().then(() => null)
         }
-        return post(`api/sessions/${row.id}/timeouts/`, { [payloadField]: input.value })
-      }).then((data) => {
-        checkOk(data, 'Could not update timeout')
-        setStatus('Timeout updated', false)
-        return loadSessions()
+        function saveTimeout (id, payloadField, value) {
+          return post(`api/sessions/${id}/timeouts/`, { [payloadField]: value })
+            .then((data) => checkOk(data, 'Could not update timeout'))
+        }
+        return saveTimeout(row.id, payloadField, input.value).then(() => {
+          setStatus('Timeout updated', false)
+          return loadSessions()
+        })
       }).catch((err) => setStatus(err.message, true))
     })
     cancel.addEventListener('click', loadSessions)
@@ -253,8 +260,9 @@ function endsOn (row) {
 }
 
 function renderRows (rows) {
-  selectAll.checked = false
+  $('select-all').checked = false
   updateRemoveButton()
+  const bodyEl = $('sessions-body')
   if (!rows.length) {
     bodyEl.replaceChildren(el('tr', {}, [el('td', { colSpan: 9, textContent: 'No open sessions.' })]))
     return
@@ -285,21 +293,22 @@ function renderRows (rows) {
 }
 
 function selectedIds () {
-  return Array.from(bodyEl.querySelectorAll('input[type=checkbox]:checked'))
+  return Array.from($('sessions-body').querySelectorAll('input[type=checkbox]:checked'))
     .map((cb) => parseInt(cb.dataset.id, 10))
 }
 
 function updateRemoveButton () {
-  removeBtn.disabled = selectedIds().length === 0
+  $('remove-selected').disabled = selectedIds().length === 0
 }
 
 function loadSessions () {
-  return fetch('api/sessions/', { credentials: 'same-origin' })
-    .then(parseJson)
-    .then((data) => {
-      checkOk(data, 'Could not load sessions')
-      renderRows(data.sessions)
-    })
+  function fetchSessions () {
+    return fetch('api/sessions/', { credentials: 'same-origin' })
+      .then(parseJson)
+      .then((data) => checkOk(data, 'Could not load sessions').sessions)
+  }
+  return fetchSessions()
+    .then(renderRows)
     .catch((err) => setStatus(`Load error: ${err.message}`, true))
 }
 
@@ -308,7 +317,11 @@ function removeSelected () {
   if (!ids.length || !confirm(`Remove ${ids.length} selected session(s)?`)) {
     return
   }
-  post('api/sessions/delete/', { ids }).then((data) => {
+  // Returns the raw response: partial failures are reported per session by the caller.
+  function deleteSessions (ids) {
+    return post('api/sessions/delete/', { ids })
+  }
+  deleteSessions(ids).then((data) => {
     if (data.errors && data.errors.length) {
       setStatus(data.errors.map((e) => e.error).join('; '), true)
     } else if (data.ok) {
@@ -320,61 +333,64 @@ function removeSelected () {
   }).catch((err) => setStatus(err.message, true))
 }
 
-const createDialog = document.getElementById('create-dialog')
-const createForm = document.getElementById('create-form')
-const createError = document.getElementById('create-error')
-const createGroup = document.getElementById('create-group')
-
 function loadGroups () {
-  return fetch('api/groups/', { credentials: 'same-origin' })
-    .then((rsp) => rsp.json())
-    .then((data) => {
-      checkOk(data, 'Could not load groups')
-      createGroup.innerHTML = ''
-      data.groups.forEach((name) => {
-        const opt = document.createElement('option')
-        opt.value = name
-        opt.textContent = name
-        if (name === data.current) {
-          opt.selected = true
-        }
-        createGroup.appendChild(opt)
-      })
+  function fetchGroups () {
+    return fetch('api/groups/', { credentials: 'same-origin' })
+      .then(parseJson)
+      .then((data) => checkOk(data, 'Could not load groups'))
+  }
+  return fetchGroups().then((data) => {
+    const createGroup = $('create-group')
+    createGroup.innerHTML = ''
+    data.groups.forEach((name) => {
+      const opt = document.createElement('option')
+      opt.value = name
+      opt.textContent = name
+      if (name === data.current) {
+        opt.selected = true
+      }
+      createGroup.appendChild(opt)
     })
+  })
 }
 
 function openCreateDialog () {
+  const createForm = $('create-form')
+  const createError = $('create-error')
   createForm.reset()
   createError.textContent = ''
-  createDialog.showModal()
-  document.getElementById('create-description').focus()
+  $('create-dialog').showModal()
+  $('create-description').focus()
   loadGroups().catch((err) => {
     createError.textContent = err.message
   })
 }
 
 function closeCreateDialog () {
-  createForm.reset()
-  createDialog.close()
+  $('create-form').reset()
+  $('create-dialog').close()
 }
 
-function createSession (event) {
+function submitCreate (event) {
   event.preventDefault()
-  const submit = document.getElementById('create-submit')
+  const submit = $('create-submit')
   const payload = {
-    group: createGroup.value,
-    description: document.getElementById('create-description').value,
-    timeToLiveMinutes: document.getElementById('create-ttl').value,
-    timeToIdleMinutes: document.getElementById('create-idle').value
+    group: $('create-group').value,
+    description: $('create-description').value,
+    timeToLiveMinutes: $('create-ttl').value,
+    timeToIdleMinutes: $('create-idle').value
   }
   submit.disabled = true
-  post('api/sessions/create/', payload).then((data) => {
-    checkOk(data, 'Could not create session')
+  function createSession (payload) {
+    return post('api/sessions/create/', payload)
+      .then((data) => checkOk(data, 'Could not create session'))
+  }
+  createSession(payload).then(() => {
     closeCreateDialog()
     setStatus('Session created', false)
     return loadSessions()
   }).catch((err) => {
-    createError.textContent = err.message
+    $('create-error').textContent = err.message
   }).finally(() => {
     submit.disabled = false
   })
@@ -382,15 +398,19 @@ function createSession (event) {
 
 document.getElementById('create').addEventListener('click', openCreateDialog)
 document.getElementById('create-cancel').addEventListener('click', closeCreateDialog)
-createForm.addEventListener('submit', createSession)
+document.getElementById('create-form').addEventListener('submit', submitCreate)
 document.getElementById('welcome').textContent = `Signed in as ${window.PARAMS.firstName} ${window.PARAMS.lastName}`
 document.getElementById('refresh').addEventListener('click', loadSessions)
 removeBtn.classList.add('danger')
 removeBtn.addEventListener('click', removeSelected)
-bodyEl.addEventListener('change', updateRemoveButton)
-selectAll.addEventListener('change', () => {
-  bodyEl.querySelectorAll('input[type=checkbox]:not(:disabled)')
+document.getElementById('sessions-body').addEventListener('change', updateRemoveButton)
+
+function toggleSelectAll () {
+  const selectAll = $('select-all')
+  $('sessions-body').querySelectorAll('input[type=checkbox]:not(:disabled)')
     .forEach((cb) => { cb.checked = selectAll.checked })
   updateRemoveButton()
-})
+}
+
+document.getElementById('select-all').addEventListener('change', toggleSelectAll)
 loadSessions()
