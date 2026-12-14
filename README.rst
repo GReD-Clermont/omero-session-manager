@@ -23,7 +23,7 @@ Install
 .. code-block:: bash
 
     pip install -e .
-    omero config append omero.web.apps '"session_manager"'
+    omero config append omero.web.apps '"omero_session_manager"'
 
 Restart ``omero-web`` and open ``http://localhost:4080/session_manager/``.
 

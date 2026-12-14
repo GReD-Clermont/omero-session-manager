@@ -67,7 +67,7 @@ def index(request: HttpRequest, conn: BlitzGateway, **kwargs) -> HttpResponse:
         "firstName": user.firstName,
         "lastName": user.lastName,
     }
-    return render(request, "session_manager/index.html", context)
+    return render(request, "omero_session_manager/index.html", context)
 
 
 @login_required()

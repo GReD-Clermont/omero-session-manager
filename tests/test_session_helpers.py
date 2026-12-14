@@ -4,8 +4,8 @@ from typing import cast
 
 from omero.clients import BaseClient
 
-from session_manager.time_helpers import minutes_to_millis, timeout_update_millis
-from session_manager.session_helpers import Session, SessionManager, clean_description, sort_sessions
+from omero_session_manager.time_helpers import minutes_to_millis, timeout_update_millis
+from omero_session_manager.session_helpers import Session, SessionManager, clean_description, sort_sessions
 
 
 class RType:
