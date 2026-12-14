@@ -3,6 +3,7 @@ OMERO Session Manager
 
 .. image:: https://codecov.io/gh/GReD-Clermont/omero-session-manager/graph/badge.svg?token=A0CPV1GW4D
  :target: https://codecov.io/gh/GReD-Clermont/omero-session-manager
+|
 
 OMERO.web app to manage sessions:
 
