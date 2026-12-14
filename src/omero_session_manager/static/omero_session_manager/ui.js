@@ -3,49 +3,28 @@
  * Copyright (C) 2026 iGReD
  */
 
+import {
+  createSession,
+  deleteSessions,
+  endsOn,
+  expiresImmediately,
+  fetchGroups,
+  fetchSessions,
+  fetchUuid,
+  saveDescription,
+  saveTimeout
+} from './session.js'
+
 const MASK = '\u2022'.repeat(16)
 const REVEAL_MS = 10000
 
 // Looked up on use so importing this module has no DOM side effects.
 const $ = (id) => document.getElementById(id)
 
-function csrfToken () {
-  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)
-  return match ? decodeURIComponent(match[1]) : ''
-}
-
 function setStatus (message, isError) {
-  const el = document.getElementById('status')
+  const el = $('status')
   el.textContent = message || ''
   el.className = 'status ' + (isError ? 'error' : 'ok')
-}
-
-// An expired session makes OMERO redirect API calls to the login page (HTML, status 200).
-// The redirect target is the login URL, so reuse it and ask it to return to this page.
-function parseJson (rsp) {
-  const type = rsp.headers.get('Content-Type') || ''
-  if (type.includes('application/json')) {
-    return rsp.json()
-  }
-  if (rsp.redirected || rsp.status === 401 || rsp.status === 403) {
-    const login = rsp.redirected ? new URL(rsp.url) : new URL('/webclient/login/', window.location.origin)
-    login.search = '?url=' + encodeURIComponent(window.location.pathname + window.location.search)
-    window.location.assign(login.href)
-    return new Promise(() => {}) // page is navigating away
-  }
-  throw new Error(`Unexpected response (HTTP ${rsp.status})`)
-}
-
-function post (url, payload) {
-  return fetch(url, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: {
-      'X-CSRFToken': csrfToken(),
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(payload || {})
-  }).then(parseJson)
 }
 
 function el (tag, props, children) {
@@ -61,18 +40,6 @@ function fieldLine (children) {
 
 function actionLine (children) {
   return el('div', { className: 'actions' }, children)
-}
-
-// UUIDs are fetched only on demand and never kept in the DOM beyond the reveal timeout.
-function fetchUuid (id) {
-  return post(`api/sessions/${id}/uuid/`).then((data) => checkOk(data, 'Could not get UUID').uuid)
-}
-
-function checkOk (data, fallback) {
-  if (!data.ok) {
-    throw new Error(data.error || fallback)
-  }
-  return data
 }
 
 function uuidCell (row) {
@@ -126,10 +93,6 @@ function descriptionCell (row) {
     const cancel = el('button', { type: 'button', textContent: 'Cancel' })
 
     save.addEventListener('click', () => {
-      function saveDescription (id, description) {
-        return post(`api/sessions/${id}/description/`, { description })
-          .then((data) => checkOk(data, 'Could not save description'))
-      }
       saveDescription(row.id, input.value).then(() => {
         setStatus('Session description saved', false)
         return loadSessions()
@@ -161,12 +124,6 @@ function formatDuration (millis) {
     return `${(minutes / 60).toFixed(minutes % 60 ? 1 : 0)} h`
   }
   return `${(minutes / 1440).toFixed(minutes % 1440 ? 1 : 0)} d`
-}
-
-// A time to live (> 0) that ends before "now" makes the server close the session right away.
-function expiresImmediately (row, field, minutes) {
-  const ttl = parseFloat(minutes) * 60000
-  return field === 'timeToLive' && ttl > 0 && row.started != null && row.started + ttl <= Date.now()
 }
 
 function confirmImmediateExpiry (row) {
@@ -218,10 +175,6 @@ function timeoutCell (row, field, payloadField) {
         if (!ok) {
           return loadSessions().then(() => null)
         }
-        function saveTimeout (id, payloadField, value) {
-          return post(`api/sessions/${id}/timeouts/`, { [payloadField]: value })
-            .then((data) => checkOk(data, 'Could not update timeout'))
-        }
         return saveTimeout(row.id, payloadField, input.value).then(() => {
           setStatus('Timeout updated', false)
           return loadSessions()
@@ -246,13 +199,6 @@ function timeoutCell (row, field, payloadField) {
 
   td.append(fieldLine([formatDuration(row[field])]), actionLine([editBtn]))
   return td
-}
-
-function endsOn (row) {
-  if (!row.started || !(row.timeToLive > 0)) {
-    return 'n/a'
-  }
-  return new Date(row.started + row.timeToLive).toLocaleString()
 }
 
 function renderRows (rows) {
@@ -298,11 +244,6 @@ export function updateRemoveButton () {
 }
 
 export function loadSessions () {
-  function fetchSessions () {
-    return fetch('api/sessions/', { credentials: 'same-origin' })
-      .then(parseJson)
-      .then((data) => checkOk(data, 'Could not load sessions').sessions)
-  }
   return fetchSessions()
     .then(renderRows)
     .catch((err) => setStatus(`Load error: ${err.message}`, true))
@@ -312,10 +253,6 @@ export function removeSelected () {
   const ids = selectedIds()
   if (!ids.length || !confirm(`Remove ${ids.length} selected session(s)?`)) {
     return
-  }
-  // Returns the raw response: partial failures are reported per session by the caller.
-  function deleteSessions (ids) {
-    return post('api/sessions/delete/', { ids })
   }
   deleteSessions(ids).then((data) => {
     if (data.errors && data.errors.length) {
@@ -330,11 +267,6 @@ export function removeSelected () {
 }
 
 function loadGroups () {
-  function fetchGroups () {
-    return fetch('api/groups/', { credentials: 'same-origin' })
-      .then(parseJson)
-      .then((data) => checkOk(data, 'Could not load groups'))
-  }
   return fetchGroups().then((data) => {
     const createGroup = $('create-group')
     createGroup.innerHTML = ''
@@ -377,10 +309,6 @@ export function submitCreate (event) {
     timeToIdleMinutes: $('create-idle').value
   }
   submit.disabled = true
-  function createSession (payload) {
-    return post('api/sessions/create/', payload)
-      .then((data) => checkOk(data, 'Could not create session'))
-  }
   createSession(payload).then(() => {
     closeCreateDialog()
     setStatus('Session created', false)
