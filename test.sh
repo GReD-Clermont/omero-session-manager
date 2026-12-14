@@ -1,4 +1,4 @@
-# !/bin/bash
+#!/bin/bash
 
 Usage() {
     echo "Usage: $0 <OMEROHOST>"
@@ -10,8 +10,8 @@ if [ $# -ne 1 ]; then
 fi
 
 host=$1
-appdir=$(pwd)/src/session_manager
-docker_appdir=/opt/omero/web/venv3/lib/python3.12/site-packages/session_manager
+appdir=$(pwd)/src/omero_session_manager
+docker_appdir=/opt/omero/web/venv3/lib/python3.12/site-packages/omero_session_manager
 config=$(pwd)/config.omero
 docker_config=/opt/omero/web/config/config.omero
 docker run -it --rm -e OMEROHOST=$host -p 4080:4080 -v $appdir:$docker_appdir -v $config:$docker_config openmicroscopy/omero-web-standalone:latest

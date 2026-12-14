@@ -25,10 +25,10 @@ classifiers = [
 ]
 
 [dependency-groups]
-test = ["pytest-cov>=7.0"]
+coverage = ["pytest-cov>=7.0"]
 
 [tool.setuptools.dynamic]
-version = {attr = "session_manager.__version__"}
+version = {attr = "omero_session_manager.__version__"}
 
 [tool.setuptools]
 include-package-data = true
@@ -37,7 +37,7 @@ include-package-data = true
 where = ["src"]
 
 [tool.setuptools.package-data]
-session_manager = [
-    "static/session_manager/*",
-    "templates/session_manager/*",
+omero_session_manager = [
+    "static/omero_session_manager/*",
+    "templates/omero_session_manager/*",
 ]

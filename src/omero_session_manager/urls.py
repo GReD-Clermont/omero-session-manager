@@ -1,3 +1,6 @@
+#  SPDX-License-Identifier: GPL-2.0-or-later
+#  Copyright (C) 2026 iGReD
+
 from django.urls import re_path
 
 from . import views

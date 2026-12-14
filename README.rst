@@ -23,7 +23,7 @@ Install
 .. code-block:: bash
 
     pip install -e .
-    omero config append omero.web.apps '"session_manager"'
+    omero config append omero.web.apps '"omero_session_manager"'
 
 Restart ``omero-web`` and open ``http://localhost:4080/session_manager/``.
 
@@ -65,4 +65,12 @@ Tests
 
 .. code-block:: bash
 
+    pip install -e .
     python -m unittest discover -s tests -p "test_*.py"
+
+With coverage report:
+
+.. code-block:: bash
+
+    pip install -e . --group coverage
+    python -m pytest --cov --cov-report=xml
