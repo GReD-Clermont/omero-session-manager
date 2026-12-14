@@ -243,7 +243,7 @@ export function loadSessions () {
 
 export function removeSelected () {
   const ids = selectedIds()
-  if (!ids.length || !confirm(`Remove ${ids.length} selected session(s)?`)) {
+  if (!ids.length || !window.confirm(`Remove ${ids.length} selected session(s)?`)) {
     return
   }
   Session.deleteMany(ids).then((data) => {
