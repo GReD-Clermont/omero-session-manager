@@ -2,12 +2,15 @@ name: CI
 
 on: [ push, pull_request ]
 
+permissions:
+  contents: read
+
 env:
   ZEROC_ICE_VERSION: "3.6.5"
   ZEROC_ICE_URL: "https://github.com/glencoesoftware/zeroc-ice-py-linux-x86_64/releases/latest/download/"
 
 jobs:
-  unittest:
+  test:
     name: Test Python ${{ matrix.python-version }}
     strategy:
       matrix:
@@ -17,7 +20,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 #v7.1.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -33,3 +36,8 @@ jobs:
         run: pip install -e . --group coverage
       - name: Run tests
         run: pytest --cov --cov-report=xml
+      - name: Upload coverage reports to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          flags: python-${{ matrix.python-version }}
