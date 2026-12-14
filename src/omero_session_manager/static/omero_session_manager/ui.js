@@ -3,6 +3,8 @@
  * Copyright (C) 2026 iGReD
  */
 
+// DOM rendering and UI event handlers.
+
 import {
   createSession,
   deleteSessions,

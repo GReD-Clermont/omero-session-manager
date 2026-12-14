@@ -3,6 +3,8 @@
  * Copyright (C) 2026 iGReD
  */
 
+// Server calls and their validation. Nothing here touches the DOM.
+
 export function csrfToken () {
   const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)
   return match ? decodeURIComponent(match[1]) : ''
@@ -36,16 +38,16 @@ export function post (url, payload) {
   }).then(parseJson)
 }
 
-// UUIDs are fetched only on demand and never kept in the DOM beyond the reveal timeout.
-export function fetchUuid (id) {
-  return post(`api/sessions/${id}/uuid/`).then((data) => checkOk(data, 'Could not get UUID').uuid)
-}
-
 function checkOk (data, fallback) {
   if (!data.ok) {
     throw new Error(data.error || fallback)
   }
   return data
+}
+
+// UUIDs are fetched only on demand and never kept in the DOM beyond the reveal timeout.
+export function fetchUuid (id) {
+  return post(`api/sessions/${id}/uuid/`).then((data) => checkOk(data, 'Could not get UUID').uuid)
 }
 
 export function saveDescription (id, description) {
