@@ -68,12 +68,14 @@ function actionLine (children) {
 
 // UUIDs are fetched only on demand and never kept in the DOM beyond the reveal timeout.
 function fetchUuid (id) {
-  return post(`api/sessions/${id}/uuid/`).then((data) => {
-    if (!data.ok) {
-      throw new Error(data.error || 'Could not get UUID')
-    }
-    return data.uuid
-  })
+  return post(`api/sessions/${id}/uuid/`).then((data) => checkOk(data, 'Could not get UUID').uuid)
+}
+
+function checkOk (data, fallback) {
+  if (!data.ok) {
+    throw new Error(data.error || fallback)
+  }
+  return data
 }
 
 function uuidCell (row) {
@@ -128,9 +130,7 @@ function descriptionCell (row) {
 
     save.addEventListener('click', () => {
       post(`api/sessions/${row.id}/description/`, { description: input.value }).then((data) => {
-        if (!data.ok) {
-          throw new Error(data.error || 'Could not save description')
-        }
+        checkOk(data, 'Could not save description')
         setStatus('Session description saved', false)
         return loadSessions()
       }).catch((err) => setStatus(err.message, true))
@@ -220,12 +220,7 @@ function timeoutCell (row, field, payloadField) {
         }
         return post(`api/sessions/${row.id}/timeouts/`, { [payloadField]: input.value })
       }).then((data) => {
-        if (data === null) {
-          return null
-        }
-        if (!data.ok) {
-          throw new Error(data.error || 'Could not update timeout')
-        }
+        checkOk(data, 'Could not update timeout')
         setStatus('Timeout updated', false)
         return loadSessions()
       }).catch((err) => setStatus(err.message, true))
@@ -302,9 +297,7 @@ function loadSessions () {
   return fetch('api/sessions/', { credentials: 'same-origin' })
     .then(parseJson)
     .then((data) => {
-      if (!data.ok) {
-        throw new Error(data.error || 'Could not load sessions')
-      }
+      checkOk(data, 'Could not load sessions')
       renderRows(data.sessions)
     })
     .catch((err) => setStatus(`Load error: ${err.message}`, true))
@@ -336,9 +329,7 @@ function loadGroups () {
   return fetch('api/groups/', { credentials: 'same-origin' })
     .then((rsp) => rsp.json())
     .then((data) => {
-      if (!data.ok) {
-        throw new Error(data.error || 'Could not load groups')
-      }
+      checkOk(data, 'Could not load groups')
       createGroup.innerHTML = ''
       data.groups.forEach((name) => {
         const opt = document.createElement('option')
@@ -378,9 +369,7 @@ function createSession (event) {
   }
   submit.disabled = true
   post('api/sessions/create/', payload).then((data) => {
-    if (!data.ok) {
-      throw new Error(data.error || 'Could not create session')
-    }
+    checkOk(data, 'Could not create session')
     closeCreateDialog()
     setStatus('Session created', false)
     return loadSessions()
