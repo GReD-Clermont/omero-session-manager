@@ -1,4 +1,4 @@
-# !/bin/bash
+#!/bin/bash
 
 Usage() {
     echo "Usage: $0 <OMEROHOST>"
