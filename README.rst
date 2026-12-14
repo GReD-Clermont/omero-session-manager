@@ -65,4 +65,5 @@ Tests
 
 .. code-block:: bash
 
+    pip install -e .
     python -m unittest discover -s tests -p "test_*.py"
