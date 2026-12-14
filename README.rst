@@ -67,3 +67,10 @@ Tests
 
     pip install -e .
     python -m unittest discover -s tests -p "test_*.py"
+
+With coverage report:
+
+.. code-block:: bash
+
+    pip install -e . --group coverage
+    python -m pytest --cov --cov-report=xml
