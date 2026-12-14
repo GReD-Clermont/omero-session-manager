@@ -47,6 +47,16 @@ function checkOk (data, fallback) {
 
 export class Session {
   // Copies the server fields (id, description, started, timeToLive, ...) onto the instance.
+  /** @type {string} */ id
+  /** @type {?string} */ group
+  /** @type {number} milliseconds, 0 means none */ timeToLive
+  /** @type {number} milliseconds, 0 means none */ timeToIdle
+  /** @type {string} */ description
+  /** @type {string} */ userAgent
+  /** @type {?number} epoch milliseconds */ started
+  /** @type {boolean} */ current
+
+  // Copies the server fields onto the instance (they overwrite the declarations above).
   constructor (data) {
     Object.assign(this, data)
   }
