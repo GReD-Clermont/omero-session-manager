@@ -2,6 +2,9 @@ name: CI
 
 on: [ push, pull_request ]
 
+permissions:
+  contents: read
+
 env:
   ZEROC_ICE_VERSION: "3.6.5"
   ZEROC_ICE_URL: "https://github.com/glencoesoftware/zeroc-ice-py-linux-x86_64/releases/latest/download/"
