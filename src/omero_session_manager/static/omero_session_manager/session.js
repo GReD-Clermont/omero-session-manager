@@ -83,7 +83,7 @@ export class Session {
   }
 
   get endsAt () {
-    return (!this.started || !(this.timeToLive > 0)) ? null : this.started + this.timeToLive
+    return this.started && this.timeToLive > 0 ? this.started + this.timeToLive : null
   }
 
   static fetchSessions () {
