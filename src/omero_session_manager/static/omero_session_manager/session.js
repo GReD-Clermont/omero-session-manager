@@ -5,14 +5,14 @@
 
 // Server calls and their validation. Nothing here touches the DOM.
 
-export function csrfToken () {
+function csrfToken () {
   const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)
   return match ? decodeURIComponent(match[1]) : ''
 }
 
 // An expired session makes OMERO redirect API calls to the login page (HTML, status 200).
 // The redirect target is the login URL, so reuse it and ask it to return to this page.
-export function parseJson (rsp) {
+function parseJson (rsp) {
   const type = rsp.headers.get('Content-Type') || ''
   if (type.includes('application/json')) {
     return rsp.json()
@@ -26,7 +26,7 @@ export function parseJson (rsp) {
   throw new Error(`Unexpected response (HTTP ${rsp.status})`)
 }
 
-export function post (url, payload) {
+function post (url, payload) {
   return fetch(url, {
     method: 'POST',
     credentials: 'same-origin',
