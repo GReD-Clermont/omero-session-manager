@@ -73,8 +73,8 @@ export class Session {
 
   // A time to live (> 0) that ends before "now" makes the server close the session right away.
   expiresImmediately (field, minutes) {
-    const ttl = parseFloat(minutes) * 60000
-    return field === 'timeToLive' && ttl > 0 && this.started != null && this.started + ttl <= Date.now()
+    const end = this.#endsAt(parseFloat(minutes) * 60000)
+    return field === 'timeToLive' && end != null && end <= Date.now()
   }
 
   saveTimeout (payloadField, value) {
@@ -83,7 +83,11 @@ export class Session {
   }
 
   get endsAt () {
-    return this.started && this.timeToLive > 0 ? this.started + this.timeToLive : null
+    return this.#endsAt(this.timeToLive)
+  }
+
+  #endsAt (ttl) {
+    return this.started && ttl > 0 ? this.started + ttl : null
   }
 
   static fetchSessions () {
