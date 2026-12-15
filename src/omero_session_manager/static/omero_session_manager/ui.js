@@ -7,29 +7,52 @@
 
 import { SessionManager } from './session.js'
 
+/** String used to mask the UUID in the table. */
 const MASK = '\u2022'.repeat(16)
+/** Constant for the number of milliseconds to reveal the UUID before masking it again. */
 const REVEAL_MS = 10000
 
 // Looked up on use so importing this module has no DOM side effects.
 const $ = (id) => document.getElementById(id)
 
+/**
+ * Sets the status message and applies the appropriate styling for success or error.
+ * @param message The status message to display. If empty, clears the status.
+ * @param isError True if the message is an error, false for success.
+ */
 function setStatus (message, isError) {
   const el = $('status')
   el.textContent = message || ''
   el.className = 'status ' + (isError ? 'error' : 'ok')
 }
 
-function el (tag, props, children) {
-  const node = Object.assign(document.createElement(tag), props || {});
-  (children || []).forEach((c) => node.append(c))
+/**
+ * Creates an HTML element with the given tag, properties, and children.
+ * @param tag The tag name of the element to create.
+ * @param props An object containing properties to set on the element (default is an empty object).
+ * @param children An array of child nodes or strings to append to the element (default is an empty array).
+ * @returns {HTMLElement} See above.
+ */
+function el (tag, props = {}, children = []) {
+  const node = Object.assign(document.createElement(tag), props)
+  children.forEach((c) => node.append(c))
   return node
 }
 
-// A value line; buttons always go on their own line below it.
+/**
+ * Creates a div element with the class 'field' containing the given children.
+ * @param children An array of child nodes or strings to append to the div.
+ * @returns {HTMLElement} See above.
+ */
 function fieldLine (children) {
   return el('div', { className: 'field' }, children)
 }
 
+/**
+ * Creates a div element with the class 'actions' containing the given children.
+ * @param children An array of child nodes or strings to append to the div.
+ * @returns {HTMLElement} See above.
+ */
 function actionLine (children) {
   return el('div', { className: 'actions' }, children)
 }
@@ -37,10 +60,18 @@ function actionLine (children) {
 class SessionRenderer {
   /** @type {Session} */ session
 
+  /**
+   * Creates a new SessionRenderer instance for the given session.
+   * @param session The Session instance to render.
+   */
   constructor (session) {
     this.session = session
   }
 
+  /**
+   * Renders the session as a table row with cells for each property and action buttons.
+   * @returns {HTMLTableRowElement} See above.
+   */
   renderRow () {
     return el('tr', {}, [
       this.#selectCell(),
@@ -55,12 +86,17 @@ class SessionRenderer {
     ])
   }
 
+  /**
+   * Renders the UUID cell with a masked value and buttons to show or copy the UUID.
+   * @returns {HTMLTableCellElement} See above.
+   */
   #uuidCell () {
     const text = el('span', { className: 'uuid', textContent: MASK })
     const showBtn = el('button', { type: 'button', textContent: 'Show' })
     const copyBtn = el('button', { type: 'button', textContent: 'Copy' })
     let timer = null
 
+    /** Hides the UUID by masking it and resetting the show button text. */
     function hide () {
       clearTimeout(timer)
       text.textContent = MASK
@@ -89,12 +125,17 @@ class SessionRenderer {
     return el('td', {}, [fieldLine([text]), actionLine([showBtn, copyBtn])])
   }
 
+  /**
+   * Renders the description cell with a label and an edit button that allows editing the description.
+   * @returns {HTMLTableCellElement} See above.
+   */
   #descriptionCell () {
     const td = el('td')
     const label = el('span', { textContent: this.session.description || '' })
     const editBtn = el('button', { type: 'button', textContent: this.session.description ? 'Edit' : 'Add description' })
 
     editBtn.addEventListener('click', () => {
+      /** @type {HTMLInputElement} */
       const input = el('input', {
         className: 'description-input',
         type: 'text',
@@ -125,9 +166,13 @@ class SessionRenderer {
     return td
   }
 
+  /**
+   * Renders the select cell with a checkbox for selecting the session, and a badge if it's the current session.
+   * @returns {HTMLTableCellElement} See above.
+   */
   #selectCell () {
     const checkbox = el('input', { type: 'checkbox', disabled: this.session.current })
-    checkbox.dataset.id = this.session.id
+    checkbox.dataset.id = this.session.id.toString()
     checkbox.title = this.session.current ? 'The current session cannot be removed' : ''
     const selectCell = el('td', {}, [checkbox])
     if (this.session.current) {
@@ -136,6 +181,10 @@ class SessionRenderer {
     return selectCell
   }
 
+  /**
+   * Renders the group cell with the session's group name or 'unknown' if not available, and a tooltip if unknown.
+   * @returns {HTMLTableCellElement} See above.
+   */
   #groupCell () {
     return el('td', {
       textContent: this.session.group || 'unknown',
@@ -143,18 +192,35 @@ class SessionRenderer {
     })
   }
 
+  /**
+   * Renders the user agent cell with the session's user agent string or 'n/a' if not available.
+   * @returns {HTMLTableCellElement} See above.
+   */
   #userAgentCell () {
     return el('td', { textContent: this.session.userAgent || 'n/a' })
   }
 
+  /**
+   * Renders the started cell with the session's start time formatted as a local date string, or 'n/a' if not available.
+   * @returns {HTMLTableCellElement} See above.
+   */
   #startedCell () {
     return el('td', { textContent: this.session.started ? new Date(this.session.started).toLocaleString() : 'n/a' })
   }
 
+  /**
+   * Renders the endsAt cell with the session's expiration time formatted as a local date string, or 'n/a' if not available.
+   * @returns {HTMLTableCellElement} See above.
+   */
   #endsAtCell () {
     return el('td', { textContent: this.session.endsAt ? new Date(this.session.endsAt).toLocaleString() : 'n/a' })
   }
 
+  /**
+   * Formats a duration in milliseconds into a human-readable string (e.g., "5 min", "1.5 h", "2 d"), or returns 'none' if the duration is zero or negative.
+   * @param millis The duration in milliseconds to format.
+   * @returns {string} See above.
+   */
   static formatDuration (millis) {
     if (millis == null || millis <= 0) {
       return 'none'
@@ -169,6 +235,10 @@ class SessionRenderer {
     return `${(minutes / 1440).toFixed(minutes % 1440 ? 1 : 0)} d`
   }
 
+  /**
+   * Displays a confirmation dialog if the new time-to-live would cause the session to expire immediately, and returns a promise that resolves to true if the user confirms or false if they cancel.
+   * @returns {Promise<boolean>} The promise resolves to true if the user confirms, false if they cancel.
+   */
   #confirmImmediateExpiry () {
     const dialog = $('ttl-warning-dialog')
     const elapsed = SessionRenderer.formatDuration(Date.now() - this.session.started)
@@ -194,11 +264,18 @@ class SessionRenderer {
     })
   }
 
+  /**
+   * Renders the timeout cell with the current timeout value and an edit button that allows editing the timeout.
+   * @param field The session property name for the timeout (either 'timeToLive' or 'timeToIdle').
+   * @param payloadField The field name to update in the server payload (either 'timeToLiveMinutes' or 'timeToIdleMinutes').
+   * @returns {HTMLTableCellElement} See above.
+   */
   #timeoutCell (field, payloadField) {
     const td = el('td')
     const editBtn = el('button', { type: 'button', textContent: 'Edit' })
 
     editBtn.addEventListener('click', () => {
+      /** @type {HTMLInputElement} */
       const input = el('input', {
         className: 'timeout-input',
         type: 'number',
@@ -245,6 +322,11 @@ class SessionRenderer {
   }
 }
 
+/**
+ * Renders the given array of sessions into the table body, replacing any existing rows.
+ * If there are no sessions, displays a message indicating that there are no open sessions.
+ * @param sessions An array of Session instances to render in the table.
+ */
 function renderRows (sessions) {
   $('select-all').checked = false
   updateRemoveButton()
@@ -256,21 +338,36 @@ function renderRows (sessions) {
   bodyEl.replaceChildren(...sessions.map((session) => new SessionRenderer(session).renderRow()))
 }
 
+/**
+ * Returns an array of session IDs that are currently selected in the table by checking which checkboxes are checked.
+ * @returns {number[]} See above.
+ */
 function selectedIds () {
   return Array.from($('sessions-body').querySelectorAll('input[type=checkbox]:checked'))
     .map((cb) => parseInt(cb.dataset.id, 10))
 }
 
+/** Enables or disables the "Remove Selected" button based on whether any sessions are selected. */
 export function updateRemoveButton () {
   $('remove-selected').disabled = selectedIds().length === 0
 }
 
+/**
+ * Fetches the list of sessions from the server and renders them in the table.
+ * If there is an error during the fetch, displays an error message in the status area.
+ * @returns {Promise<void>} A promise that resolves when the sessions have been loaded and rendered, or rejects if there was an error.
+ */
 export function loadSessions () {
   return SessionManager.fetchSessions()
     .then(renderRows)
     .catch((err) => setStatus(`Load error: ${err.message}`, true))
 }
 
+/**
+ * Deletes the selected sessions on the server after confirming with the user, and reloads the session list.
+ * If there are any errors during deletion, displays an error message in the status area.
+ * @returns {Promise<void>|void} A promise that resolves when the sessions have been deleted and the list reloaded, or void if the user cancels the deletion.
+ */
 export function removeSelected () {
   const ids = selectedIds()
   if (!ids.length || !window.confirm(`Remove ${ids.length} selected session(s)?`)) {
@@ -288,6 +385,11 @@ export function removeSelected () {
   }).catch((err) => setStatus(err.message, true))
 }
 
+/**
+ * Fetches the list of groups from the server and populates the group selection in the "create" dialogue.
+ * If there is an error during the fetch, displays an error message in the "create" dialogue.
+ * @returns {Promise<void>} A promise that resolves when the groups have been loaded and the selection populated, or rejects if there was an error.
+ */
 function loadGroups () {
   return SessionManager.fetchGroups().then((data) => {
     const createGroup = $('create-group')
@@ -304,6 +406,10 @@ function loadGroups () {
   })
 }
 
+/**
+ * Opens the "create" dialogue, resets the form, clears any previous error messages, and loads the list of groups for selection.
+ * If there is an error loading the groups, displays an error message in the "create" dialogue.
+ */
 export function openCreateDialog () {
   const createForm = $('create-form')
   const createError = $('create-error')
@@ -316,11 +422,21 @@ export function openCreateDialog () {
   })
 }
 
+/** Closes the "create" dialogue and resets the form and error message. */
 export function closeCreateDialog () {
   $('create-form').reset()
   $('create-dialog').close()
 }
 
+/**
+ * Handles the submission of the "create" form, prevents the default form submission behaviour,
+ * disables the submit button, and sends a request to create a new session with the provided form data.
+ * If the session is created successfully, closes the dialogue, displays a success message, and reloads
+ * the session list.
+ * If there is an error during creation, displays an error message in the "create" dialogue.
+ * Finally, re-enables the submit button regardless of success or failure.
+ * @param event The submit event triggered by the form submission.
+ */
 export function submitCreate (event) {
   event.preventDefault()
   const submit = $('create-submit')
@@ -342,6 +458,10 @@ export function submitCreate (event) {
   })
 }
 
+/**
+ * Toggles the selection of all sessions in the table based on the state of the "select-all" checkbox.
+ * Updates the "Remove Selected" button state accordingly.
+ */
 export function toggleSelectAll () {
   const selectAll = $('select-all')
   $('sessions-body').querySelectorAll('input[type=checkbox]:not(:disabled)')
