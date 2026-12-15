@@ -67,6 +67,9 @@ API
 Tests
 -----
 
+Python (3.12+):
+^^^^^^^^^^^^^^^
+
 .. code-block:: bash
 
     pip install -e .
@@ -78,3 +81,19 @@ With coverage report:
 
     pip install -e . --group coverage
     python -m pytest --cov --cov-report=xml
+
+JavaScript (Node.js 22.22+, uses jsdom):
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. code-block:: bash
+
+    npm ci
+    npm run test
+
+
+With coverage report:
+
+.. code-block:: bash
+
+    npm ci
+    npm run test:coverage
