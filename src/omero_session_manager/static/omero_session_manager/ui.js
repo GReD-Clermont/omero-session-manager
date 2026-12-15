@@ -141,7 +141,7 @@ class SessionRenderer {
     return el('td', { textContent: this.session.endsAt ? new Date(this.session.endsAt).toLocaleString() : 'n/a' })
   }
 
-  static #formatDuration (millis) {
+  static formatDuration (millis) {
     if (millis == null || millis <= 0) {
       return 'none'
     }
@@ -157,7 +157,7 @@ class SessionRenderer {
 
   confirmImmediateExpiry () {
     const dialog = $('ttl-warning-dialog')
-    const elapsed = SessionRenderer.#formatDuration(Date.now() - this.session.started)
+    const elapsed = SessionRenderer.formatDuration(Date.now() - this.session.started)
     $('ttl-warning-text').textContent =
       `This session started ${elapsed} ago. The new time to live is shorter than that, ` +
       'so the session will be closed immediately' +
@@ -226,7 +226,7 @@ class SessionRenderer {
       input.focus()
     })
 
-    td.append(fieldLine([SessionRenderer.#formatDuration(this.session[field])]), actionLine([editBtn]))
+    td.append(fieldLine([SessionRenderer.formatDuration(this.session[field])]), actionLine([editBtn]))
     return td
   }
 }
