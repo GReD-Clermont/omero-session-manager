@@ -111,6 +111,36 @@ class SessionRenderer {
     return td
   }
 
+  selectCell () {
+    const checkbox = el('input', { type: 'checkbox', disabled: this.session.current })
+    checkbox.dataset.id = this.session.id
+    checkbox.title = this.session.current ? 'The current session cannot be removed' : ''
+    const selectCell = el('td', {}, [checkbox])
+    if (this.session.current) {
+      selectCell.prepend(el('span', { className: 'badge', textContent: 'current' }))
+    }
+    return selectCell
+  }
+
+  groupCell () {
+    return el('td', {
+      textContent: this.session.group || 'unknown',
+      title: this.session.group ? '' : 'The group could not be determined for this session'
+    })
+  }
+
+  userAgentCell () {
+    return el('td', { textContent: this.session.userAgent || 'n/a' })
+  }
+
+  startedCell () {
+    return el('td', { textContent: this.session.started ? new Date(this.session.started).toLocaleString() : 'n/a' })
+  }
+
+  endsAtCell () {
+    return el('td', { textContent: this.session.endsAt ? new Date(this.session.endsAt).toLocaleString() : 'n/a' })
+  }
+
   static #formatDuration (millis) {
     if (millis == null || millis <= 0) {
       return 'none'
@@ -211,24 +241,14 @@ function renderRows (sessions) {
   }
   bodyEl.replaceChildren(...sessions.map((session) => {
     const sessionRenderer = new SessionRenderer(session)
-    const checkbox = el('input', { type: 'checkbox', disabled: session.current })
-    checkbox.dataset.id = session.id
-    checkbox.title = session.current ? 'The current session cannot be removed' : ''
-    const selectCell = el('td', {}, [checkbox])
-    if (session.current) {
-      selectCell.prepend(el('span', { className: 'badge', textContent: 'current' }))
-    }
     return el('tr', {}, [
-      selectCell,
+      sessionRenderer.selectCell(),
       sessionRenderer.descriptionCell(),
       sessionRenderer.uuidCell(),
-      el('td', {
-        textContent: session.group || 'unknown',
-        title: session.group ? '' : 'The group could not be determined for this session'
-      }),
-      el('td', { textContent: session.userAgent || 'n/a' }),
-      el('td', { textContent: session.started ? new Date(session.started).toLocaleString() : 'n/a' }),
-      el('td', { textContent: session.endsAt ? new Date(session.endsAt).toLocaleString() : 'n/a' }),
+      sessionRenderer.groupCell(),
+      sessionRenderer.userAgentCell(),
+      sessionRenderer.startedCell(),
+      sessionRenderer.endsAtCell(),
       sessionRenderer.timeoutCell('timeToLive', 'timeToLiveMinutes'),
       sessionRenderer.timeoutCell('timeToIdle', 'timeToIdleMinutes')
     ])
