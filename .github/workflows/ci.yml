@@ -43,16 +43,17 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           flags: python-${{ matrix.python-version }}
   js-test:
-    name: Test JavaScript
+    name: Test JavaScript ${{ matrix.node-version }}
+    strategy:
+      matrix:
+        node-version: [ "26" ]
     runs-on: ubuntu-latest
-    env:
-      NODE_VERSION: "22"
     steps:
       - *checkout
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ matrix.node-version }}
           cache: npm
       - name: Install dependencies
         run: npm ci
@@ -62,4 +63,4 @@ jobs:
         uses: *codecov
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          flags: node-${{ env.NODE_VERSION }}
+          flags: node-${{ matrix.node-version }}
