@@ -5,7 +5,7 @@
 
 // DOM rendering and UI event handlers.
 
-import { Session } from './session.js'
+import { SessionManager } from './session.js'
 
 const MASK = '\u2022'.repeat(16)
 const REVEAL_MS = 10000
@@ -236,7 +236,7 @@ export function updateRemoveButton () {
 }
 
 export function loadSessions () {
-  return Session.fetchSessions()
+  return SessionManager.fetchSessions()
     .then(renderRows)
     .catch((err) => setStatus(`Load error: ${err.message}`, true))
 }
@@ -246,7 +246,7 @@ export function removeSelected () {
   if (!ids.length || !window.confirm(`Remove ${ids.length} selected session(s)?`)) {
     return
   }
-  Session.deleteMany(ids).then((data) => {
+  SessionManager.deleteMany(ids).then((data) => {
     if (data.errors && data.errors.length) {
       setStatus(data.errors.map((e) => e.error).join('; '), true)
     } else if (data.ok) {
@@ -259,7 +259,7 @@ export function removeSelected () {
 }
 
 function loadGroups () {
-  return Session.fetchGroups().then((data) => {
+  return SessionManager.fetchGroups().then((data) => {
     const createGroup = $('create-group')
     createGroup.innerHTML = ''
     data.groups.forEach((name) => {
@@ -301,7 +301,7 @@ export function submitCreate (event) {
     timeToIdleMinutes: $('create-idle').value
   }
   submit.disabled = true
-  Session.create(payload).then(() => {
+  SessionManager.create(payload).then(() => {
     closeCreateDialog()
     setStatus('Session created', false)
     return loadSessions()

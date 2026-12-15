@@ -45,6 +45,30 @@ function checkOk (data, fallback) {
   return data
 }
 
+export class SessionManager {
+  static fetchGroups () {
+    return fetch('api/groups/', { credentials: 'same-origin' })
+      .then(parseJson)
+      .then((data) => checkOk(data, 'Could not load groups'))
+  }
+
+  static fetchSessions () {
+    return fetch('api/sessions/', { credentials: 'same-origin' })
+      .then(parseJson)
+      .then((data) => checkOk(data, 'Could not load sessions').sessions.map((s) => new Session(s)))
+  }
+
+  static create (payload) {
+    return post('api/sessions/create/', payload)
+      .then((data) => checkOk(data, 'Could not create session'))
+  }
+
+  // Returns the raw response: partial failures are reported per session by the caller.
+  static deleteMany (ids) {
+    return post('api/sessions/delete/', { ids })
+  }
+}
+
 export class Session {
   // Copies the server fields (id, description, started, timeToLive, ...) onto the instance.
   /** @type {string} */ id
@@ -61,6 +85,10 @@ export class Session {
     Object.assign(this, data)
   }
 
+  get endsAt () {
+    return this.#endsAt(this.timeToLive)
+  }
+
   // UUIDs are fetched only on demand and never kept in the DOM beyond the reveal timeout.
   fetchUuid () {
     return post(`api/sessions/${this.id}/uuid/`).then((data) => checkOk(data, 'Could not get UUID').uuid)
@@ -71,44 +99,18 @@ export class Session {
       .then((data) => checkOk(data, 'Could not save description'))
   }
 
+  saveTimeout (payloadField, value) {
+    return post(`api/sessions/${this.id}/timeouts/`, { [payloadField]: value })
+      .then((data) => checkOk(data, 'Could not update timeout'))
+  }
+
   // A time to live (> 0) that ends before "now" makes the server close the session right away.
   expiresImmediately (field, minutes) {
     const end = this.#endsAt(parseFloat(minutes) * 60000)
     return field === 'timeToLive' && end != null && end <= Date.now()
   }
 
-  saveTimeout (payloadField, value) {
-    return post(`api/sessions/${this.id}/timeouts/`, { [payloadField]: value })
-      .then((data) => checkOk(data, 'Could not update timeout'))
-  }
-
-  get endsAt () {
-    return this.#endsAt(this.timeToLive)
-  }
-
   #endsAt (ttl) {
     return this.started && ttl > 0 ? this.started + ttl : null
-  }
-
-  static fetchSessions () {
-    return fetch('api/sessions/', { credentials: 'same-origin' })
-      .then(parseJson)
-      .then((data) => checkOk(data, 'Could not load sessions').sessions.map((s) => new Session(s)))
-  }
-
-  // Returns the raw response: partial failures are reported per session by the caller.
-  static deleteMany (ids) {
-    return post('api/sessions/delete/', { ids })
-  }
-
-  static fetchGroups () {
-    return fetch('api/groups/', { credentials: 'same-origin' })
-      .then(parseJson)
-      .then((data) => checkOk(data, 'Could not load groups'))
-  }
-
-  static create (payload) {
-    return post('api/sessions/create/', payload)
-      .then((data) => checkOk(data, 'Could not create session'))
   }
 }
