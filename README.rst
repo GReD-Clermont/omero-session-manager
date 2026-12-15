@@ -88,7 +88,7 @@ JavaScript (Node.js 22.22+, uses jsdom):
 .. code-block:: bash
 
     npm ci
-    npm test
+    npm run test
 
 
 With coverage report:
@@ -96,4 +96,4 @@ With coverage report:
 .. code-block:: bash
 
     npm ci
-    npm test:coverage
+    npm run test:coverage
