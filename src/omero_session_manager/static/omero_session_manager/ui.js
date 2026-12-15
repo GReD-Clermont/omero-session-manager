@@ -34,7 +34,7 @@ function actionLine (children) {
   return el('div', { className: 'actions' }, children)
 }
 
-function uuidCell (row) {
+function uuidCell (session) {
   const text = el('span', { className: 'uuid', textContent: MASK })
   const showBtn = el('button', { type: 'button', textContent: 'Show' })
   const copyBtn = el('button', { type: 'button', textContent: 'Copy' })
@@ -51,7 +51,7 @@ function uuidCell (row) {
       hide()
       return
     }
-    row.fetchUuid().then((uuid) => {
+    session.fetchUuid().then((uuid) => {
       text.textContent = uuid
       showBtn.textContent = 'Hide'
       timer = setTimeout(hide, REVEAL_MS)
@@ -59,7 +59,7 @@ function uuidCell (row) {
   })
 
   copyBtn.addEventListener('click', () => {
-    row.fetchUuid()
+    session.fetchUuid()
       .then((uuid) => navigator.clipboard.writeText(uuid))
       .then(() => setStatus('UUID copied to clipboard', false))
       .catch((err) => setStatus(err.message, true))
@@ -68,16 +68,16 @@ function uuidCell (row) {
   return el('td', {}, [fieldLine([text]), actionLine([showBtn, copyBtn])])
 }
 
-function descriptionCell (row) {
+function descriptionCell (session) {
   const td = el('td')
-  const label = el('span', { textContent: row.description || '' })
-  const editBtn = el('button', { type: 'button', textContent: row.description ? 'Edit' : 'Add description' })
+  const label = el('span', { textContent: session.description || '' })
+  const editBtn = el('button', { type: 'button', textContent: session.description ? 'Edit' : 'Add description' })
 
   editBtn.addEventListener('click', () => {
     const input = el('input', {
       className: 'description-input',
       type: 'text',
-      value: row.description || '',
+      value: session.description || '',
       maxLength: 100,
       placeholder: 'Session description'
     })
@@ -85,7 +85,7 @@ function descriptionCell (row) {
     const cancel = el('button', { type: 'button', textContent: 'Cancel' })
 
     save.addEventListener('click', () => {
-      row.saveDescription(input.value).then(() => {
+      session.saveDescription(input.value).then(() => {
         setStatus('Session description saved', false)
         return loadSessions()
       }).catch((err) => setStatus(err.message, true))
@@ -118,13 +118,13 @@ function formatDuration (millis) {
   return `${(minutes / 1440).toFixed(minutes % 1440 ? 1 : 0)} d`
 }
 
-function confirmImmediateExpiry (row) {
+function confirmImmediateExpiry (session) {
   const dialog = $('ttl-warning-dialog')
-  const elapsed = formatDuration(Date.now() - row.started)
+  const elapsed = formatDuration(Date.now() - session.started)
   $('ttl-warning-text').textContent =
     `This session started ${elapsed} ago. The new time to live is shorter than that, ` +
     'so the session will be closed immediately' +
-    (row.current ? ' and you will be logged out of the current Session Manager.' : '.')
+    (session.current ? ' and you will be logged out of the current Session Manager.' : '.')
   return new Promise((resolve) => {
     const confirmBtn = $('ttl-warning-confirm')
     const cancelBtn = $('ttl-warning-cancel')
@@ -143,7 +143,7 @@ function confirmImmediateExpiry (row) {
   })
 }
 
-function timeoutCell (row, field, payloadField) {
+function timeoutCell (session, field, payloadField) {
   const td = el('td')
   const editBtn = el('button', { type: 'button', textContent: 'Edit' })
 
@@ -153,21 +153,21 @@ function timeoutCell (row, field, payloadField) {
       type: 'number',
       min: 1,
       step: 'any',
-      value: row[field] > 0 ? Math.max(1, Math.round(row[field] / 60000)) : '',
+      value: session[field] > 0 ? Math.max(1, Math.round(session[field] / 60000)) : '',
       title: 'minutes'
     })
     const save = el('button', { type: 'button', textContent: 'Save' })
     const cancel = el('button', { type: 'button', textContent: 'Cancel' })
 
     save.addEventListener('click', () => {
-      const proceed = row.expiresImmediately(field, input.value)
-        ? confirmImmediateExpiry(row)
+      const proceed = session.expiresImmediately(field, input.value)
+        ? confirmImmediateExpiry(session)
         : Promise.resolve(true)
       proceed.then((ok) => {
         if (!ok) {
           return loadSessions()
         }
-        return row.saveTimeout(payloadField, input.value).then(() => {
+        return session.saveTimeout(payloadField, input.value).then(() => {
           setStatus('Timeout updated', false)
           return loadSessions()
         })
@@ -189,39 +189,39 @@ function timeoutCell (row, field, payloadField) {
     input.focus()
   })
 
-  td.append(fieldLine([formatDuration(row[field])]), actionLine([editBtn]))
+  td.append(fieldLine([formatDuration(session[field])]), actionLine([editBtn]))
   return td
 }
 
-function renderRows (rows) {
+function renderRows (sessions) {
   $('select-all').checked = false
   updateRemoveButton()
   const bodyEl = $('sessions-body')
-  if (!rows.length) {
+  if (!sessions.length) {
     bodyEl.replaceChildren(el('tr', {}, [el('td', { colSpan: 9, textContent: 'No open sessions.' })]))
     return
   }
-  bodyEl.replaceChildren(...rows.map((row) => {
-    const checkbox = el('input', { type: 'checkbox', disabled: row.current })
-    checkbox.dataset.id = row.id
-    checkbox.title = row.current ? 'The current session cannot be removed' : ''
+  bodyEl.replaceChildren(...sessions.map((session) => {
+    const checkbox = el('input', { type: 'checkbox', disabled: session.current })
+    checkbox.dataset.id = session.id
+    checkbox.title = session.current ? 'The current session cannot be removed' : ''
     const selectCell = el('td', {}, [checkbox])
-    if (row.current) {
+    if (session.current) {
       selectCell.prepend(el('span', { className: 'badge', textContent: 'current' }))
     }
     return el('tr', {}, [
       selectCell,
-      descriptionCell(row),
-      uuidCell(row),
+      descriptionCell(session),
+      uuidCell(session),
       el('td', {
-        textContent: row.group || 'unknown',
-        title: row.group ? '' : 'The group could not be determined for this session'
+        textContent: session.group || 'unknown',
+        title: session.group ? '' : 'The group could not be determined for this session'
       }),
-      el('td', { textContent: row.userAgent || 'n/a' }),
-      el('td', { textContent: row.started ? new Date(row.started).toLocaleString() : 'n/a' }),
-      el('td', { textContent: row.endsAt ? new Date(row.endsAt).toLocaleString() : 'n/a' }),
-      timeoutCell(row, 'timeToLive', 'timeToLiveMinutes'),
-      timeoutCell(row, 'timeToIdle', 'timeToIdleMinutes')
+      el('td', { textContent: session.userAgent || 'n/a' }),
+      el('td', { textContent: session.started ? new Date(session.started).toLocaleString() : 'n/a' }),
+      el('td', { textContent: session.endsAt ? new Date(session.endsAt).toLocaleString() : 'n/a' }),
+      timeoutCell(session, 'timeToLive', 'timeToLiveMinutes'),
+      timeoutCell(session, 'timeToIdle', 'timeToIdleMinutes')
     ])
   }))
 }
