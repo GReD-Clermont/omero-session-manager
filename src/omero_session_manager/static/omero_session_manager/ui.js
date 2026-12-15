@@ -17,20 +17,32 @@ const $ = (id) => document.getElementById(id)
 
 /**
  * Sets the status message and applies the appropriate styling for success or error.
- * @param message The status message to display. If empty, clears the status.
- * @param isError True if the message is an error, false for success.
+ * @param {string} message The status message to display. If empty, clears the status.
+ * @param {boolean=} isError True if the message is an error, false for success.
  */
-function setStatus (message, isError) {
+function setStatus (message, isError = false) {
   const el = $('status')
   el.textContent = message || ''
   el.className = 'status ' + (isError ? 'error' : 'ok')
 }
 
+/** Displays an error message in the status area, optionally with a custom message prefix.
+ * @param {Error} error The error object containing the message to display.
+ * @param message An optional custom message prefix to display before the error message.
+ */
+function setErrorStatus (error, message = '') {
+  if (!message) {
+    setStatus(error.message, true)
+  } else {
+    setStatus(`${message}: ${error.message}`, true)
+  }
+}
+
 /**
  * Creates an HTML element with the given tag, properties, and children.
- * @param tag The tag name of the element to create.
+ * @param {string} tag The tag name of the element to create.
  * @param props An object containing properties to set on the element (default is an empty object).
- * @param children An array of child nodes or strings to append to the element (default is an empty array).
+ * @param {(Node | string)[]} children An array of child nodes or strings to append to the element (default is an empty array).
  * @returns {HTMLElement} See above.
  */
 function el (tag, props = {}, children = []) {
@@ -41,7 +53,7 @@ function el (tag, props = {}, children = []) {
 
 /**
  * Creates a div element with the class 'field' containing the given children.
- * @param children An array of child nodes or strings to append to the div.
+ * @param {(Node | string)[]} children An array of child nodes or strings to append to the div.
  * @returns {HTMLElement} See above.
  */
 function fieldLine (children) {
@@ -50,7 +62,7 @@ function fieldLine (children) {
 
 /**
  * Creates a div element with the class 'actions' containing the given children.
- * @param children An array of child nodes or strings to append to the div.
+ * @param {(Node | string)[]} children An array of child nodes or strings to append to the div.
  * @returns {HTMLElement} See above.
  */
 function actionLine (children) {
@@ -62,7 +74,7 @@ class SessionRenderer {
 
   /**
    * Creates a new SessionRenderer instance for the given session.
-   * @param session The Session instance to render.
+   * @param {Session} session The Session instance to render.
    */
   constructor (session) {
     this.session = session
@@ -112,14 +124,14 @@ class SessionRenderer {
         text.textContent = uuid
         showBtn.textContent = 'Hide'
         timer = setTimeout(hide, REVEAL_MS)
-      }).catch((err) => setStatus(err.message, true))
+      }).catch(setErrorStatus)
     })
 
     copyBtn.addEventListener('click', () => {
       this.session.fetchUuid()
         .then((uuid) => navigator.clipboard.writeText(uuid))
         .then(() => setStatus('UUID copied to clipboard', false))
-        .catch((err) => setStatus(err.message, true))
+        .catch(setErrorStatus)
     })
 
     return el('td', {}, [fieldLine([text]), actionLine([showBtn, copyBtn])])
@@ -150,7 +162,7 @@ class SessionRenderer {
         this.session.saveDescription(input.value).then(() => {
           setStatus('Session description saved', false)
           return loadSessions()
-        }).catch((err) => setStatus(err.message, true))
+        }).catch(setErrorStatus)
       })
       cancel.addEventListener('click', loadSessions)
       input.addEventListener('keydown', (e) => {
@@ -266,8 +278,8 @@ class SessionRenderer {
 
   /**
    * Renders the timeout cell with the current timeout value and an edit button that allows editing the timeout.
-   * @param field The session property name for the timeout (either 'timeToLive' or 'timeToIdle').
-   * @param payloadField The field name to update in the server payload (either 'timeToLiveMinutes' or 'timeToIdleMinutes').
+   * @param {string} field The session property name for the timeout (either 'timeToLive' or 'timeToIdle').
+   * @param {string} payloadField The field name to update in the server payload (either 'timeToLiveMinutes' or 'timeToIdleMinutes').
    * @returns {HTMLTableCellElement} See above.
    */
   #timeoutCell (field, payloadField) {
@@ -299,7 +311,7 @@ class SessionRenderer {
             setStatus('Timeout updated', false)
             return loadSessions()
           })
-        }).catch((err) => setStatus(err.message, true))
+        }).catch(setErrorStatus)
       })
       cancel.addEventListener('click', loadSessions)
       input.addEventListener('keydown', (e) => {
@@ -325,13 +337,13 @@ class SessionRenderer {
 /**
  * Renders the given array of sessions into the table body, replacing any existing rows.
  * If there are no sessions, displays a message indicating that there are no open sessions.
- * @param sessions An array of Session instances to render in the table.
+ * @param {Session[]} sessions An array of Session instances to render in the table.
  */
 function renderRows (sessions) {
   $('select-all').checked = false
   updateRemoveButton()
   const bodyEl = $('sessions-body')
-  if (!sessions.length) {
+  if (sessions.length === 0) {
     bodyEl.replaceChildren(el('tr', {}, [el('td', { colSpan: 9, textContent: 'No open sessions.' })]))
     return
   }
@@ -360,7 +372,7 @@ export function updateRemoveButton () {
 export function loadSessions () {
   return SessionManager.fetchSessions()
     .then(renderRows)
-    .catch((err) => setStatus(`Load error: ${err.message}`, true))
+    .catch((err) => setErrorStatus(err, 'Load error'))
 }
 
 /**
@@ -382,7 +394,7 @@ export function removeSelected () {
       setStatus(data.error || 'Removal failed', true)
     }
     return loadSessions()
-  }).catch((err) => setStatus(err.message, true))
+  }).catch(setErrorStatus)
 }
 
 /**
@@ -435,7 +447,7 @@ export function closeCreateDialog () {
  * the session list.
  * If there is an error during creation, displays an error message in the "create" dialogue.
  * Finally, re-enables the submit button regardless of success or failure.
- * @param event The submit event triggered by the form submission.
+ * @param {Event} event The submit event triggered by the form submission.
  */
 export function submitCreate (event) {
   event.preventDefault()
