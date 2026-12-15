@@ -34,163 +34,171 @@ function actionLine (children) {
   return el('div', { className: 'actions' }, children)
 }
 
-function uuidCell (session) {
-  const text = el('span', { className: 'uuid', textContent: MASK })
-  const showBtn = el('button', { type: 'button', textContent: 'Show' })
-  const copyBtn = el('button', { type: 'button', textContent: 'Copy' })
-  let timer = null
+class SessionRenderer {
+  /** @type {Session} */ session
 
-  function hide () {
-    clearTimeout(timer)
-    text.textContent = MASK
-    showBtn.textContent = 'Show'
+  constructor (session) {
+    this.session = session
   }
 
-  showBtn.addEventListener('click', () => {
-    if (showBtn.textContent === 'Hide') {
-      hide()
-      return
+  uuidCell () {
+    const text = el('span', { className: 'uuid', textContent: MASK })
+    const showBtn = el('button', { type: 'button', textContent: 'Show' })
+    const copyBtn = el('button', { type: 'button', textContent: 'Copy' })
+    let timer = null
+
+    function hide () {
+      clearTimeout(timer)
+      text.textContent = MASK
+      showBtn.textContent = 'Show'
     }
-    session.fetchUuid().then((uuid) => {
-      text.textContent = uuid
-      showBtn.textContent = 'Hide'
-      timer = setTimeout(hide, REVEAL_MS)
-    }).catch((err) => setStatus(err.message, true))
-  })
 
-  copyBtn.addEventListener('click', () => {
-    session.fetchUuid()
-      .then((uuid) => navigator.clipboard.writeText(uuid))
-      .then(() => setStatus('UUID copied to clipboard', false))
-      .catch((err) => setStatus(err.message, true))
-  })
-
-  return el('td', {}, [fieldLine([text]), actionLine([showBtn, copyBtn])])
-}
-
-function descriptionCell (session) {
-  const td = el('td')
-  const label = el('span', { textContent: session.description || '' })
-  const editBtn = el('button', { type: 'button', textContent: session.description ? 'Edit' : 'Add description' })
-
-  editBtn.addEventListener('click', () => {
-    const input = el('input', {
-      className: 'description-input',
-      type: 'text',
-      value: session.description || '',
-      maxLength: 100,
-      placeholder: 'Session description'
-    })
-    const save = el('button', { type: 'button', textContent: 'Save' })
-    const cancel = el('button', { type: 'button', textContent: 'Cancel' })
-
-    save.addEventListener('click', () => {
-      session.saveDescription(input.value).then(() => {
-        setStatus('Session description saved', false)
-        return loadSessions()
+    showBtn.addEventListener('click', () => {
+      if (showBtn.textContent === 'Hide') {
+        hide()
+        return
+      }
+      this.session.fetchUuid().then((uuid) => {
+        text.textContent = uuid
+        showBtn.textContent = 'Hide'
+        timer = setTimeout(hide, REVEAL_MS)
       }).catch((err) => setStatus(err.message, true))
     })
-    cancel.addEventListener('click', loadSessions)
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { save.click() }
-      if (e.key === 'Escape') { cancel.click() }
+
+    copyBtn.addEventListener('click', () => {
+      this.session.fetchUuid()
+        .then((uuid) => navigator.clipboard.writeText(uuid))
+        .then(() => setStatus('UUID copied to clipboard', false))
+        .catch((err) => setStatus(err.message, true))
     })
 
-    td.replaceChildren(fieldLine([input]), actionLine([save, cancel]))
-    input.focus()
-  })
-
-  td.append(fieldLine([label]), actionLine([editBtn]))
-  return td
-}
-
-function formatDuration (millis) {
-  if (millis == null || millis <= 0) {
-    return 'none'
+    return el('td', {}, [fieldLine([text]), actionLine([showBtn, copyBtn])])
   }
-  const minutes = Math.round(millis / 60000)
-  if (minutes < 60) {
-    return `${minutes} min`
-  }
-  if (minutes < 1440) {
-    return `${(minutes / 60).toFixed(minutes % 60 ? 1 : 0)} h`
-  }
-  return `${(minutes / 1440).toFixed(minutes % 1440 ? 1 : 0)} d`
-}
 
-function confirmImmediateExpiry (session) {
-  const dialog = $('ttl-warning-dialog')
-  const elapsed = formatDuration(Date.now() - session.started)
-  $('ttl-warning-text').textContent =
-    `This session started ${elapsed} ago. The new time to live is shorter than that, ` +
-    'so the session will be closed immediately' +
-    (session.current ? ' and you will be logged out of the current Session Manager.' : '.')
-  return new Promise((resolve) => {
-    const confirmBtn = $('ttl-warning-confirm')
-    const cancelBtn = $('ttl-warning-cancel')
-    const finish = (result) => {
-      confirmBtn.onclick = cancelBtn.onclick = dialog.oncancel = null
-      dialog.close()
-      resolve(result)
-    }
-    confirmBtn.onclick = () => finish(true)
-    cancelBtn.onclick = () => finish(false)
-    dialog.oncancel = (e) => {
-      e.preventDefault()
-      finish(false)
-    }
-    dialog.showModal()
-  })
-}
+  descriptionCell () {
+    const td = el('td')
+    const label = el('span', { textContent: this.session.description || '' })
+    const editBtn = el('button', { type: 'button', textContent: this.session.description ? 'Edit' : 'Add description' })
 
-function timeoutCell (session, field, payloadField) {
-  const td = el('td')
-  const editBtn = el('button', { type: 'button', textContent: 'Edit' })
+    editBtn.addEventListener('click', () => {
+      const input = el('input', {
+        className: 'description-input',
+        type: 'text',
+        value: this.session.description || '',
+        maxLength: 100,
+        placeholder: 'Session description'
+      })
+      const save = el('button', { type: 'button', textContent: 'Save' })
+      const cancel = el('button', { type: 'button', textContent: 'Cancel' })
 
-  editBtn.addEventListener('click', () => {
-    const input = el('input', {
-      className: 'timeout-input',
-      type: 'number',
-      min: 1,
-      step: 'any',
-      value: session[field] > 0 ? Math.max(1, Math.round(session[field] / 60000)) : '',
-      title: 'minutes'
-    })
-    const save = el('button', { type: 'button', textContent: 'Save' })
-    const cancel = el('button', { type: 'button', textContent: 'Cancel' })
-
-    save.addEventListener('click', () => {
-      const proceed = session.expiresImmediately(field, input.value)
-        ? confirmImmediateExpiry(session)
-        : Promise.resolve(true)
-      proceed.then((ok) => {
-        if (!ok) {
+      save.addEventListener('click', () => {
+        this.session.saveDescription(input.value).then(() => {
+          setStatus('Session description saved', false)
           return loadSessions()
+        }).catch((err) => setStatus(err.message, true))
+      })
+      cancel.addEventListener('click', loadSessions)
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { save.click() }
+        if (e.key === 'Escape') { cancel.click() }
+      })
+
+      td.replaceChildren(fieldLine([input]), actionLine([save, cancel]))
+      input.focus()
+    })
+
+    td.append(fieldLine([label]), actionLine([editBtn]))
+    return td
+  }
+
+  static #formatDuration (millis) {
+    if (millis == null || millis <= 0) {
+      return 'none'
+    }
+    const minutes = Math.round(millis / 60000)
+    if (minutes < 60) {
+      return `${minutes} min`
+    }
+    if (minutes < 1440) {
+      return `${(minutes / 60).toFixed(minutes % 60 ? 1 : 0)} h`
+    }
+    return `${(minutes / 1440).toFixed(minutes % 1440 ? 1 : 0)} d`
+  }
+
+  confirmImmediateExpiry () {
+    const dialog = $('ttl-warning-dialog')
+    const elapsed = SessionRenderer.#formatDuration(Date.now() - this.session.started)
+    $('ttl-warning-text').textContent =
+      `This session started ${elapsed} ago. The new time to live is shorter than that, ` +
+      'so the session will be closed immediately' +
+      (this.session.current ? ' and you will be logged out of the current Session Manager.' : '.')
+    return new Promise((resolve) => {
+      const confirmBtn = $('ttl-warning-confirm')
+      const cancelBtn = $('ttl-warning-cancel')
+      const finish = (result) => {
+        confirmBtn.onclick = cancelBtn.onclick = dialog.oncancel = null
+        dialog.close()
+        resolve(result)
+      }
+      confirmBtn.onclick = () => finish(true)
+      cancelBtn.onclick = () => finish(false)
+      dialog.oncancel = (e) => {
+        e.preventDefault()
+        finish(false)
+      }
+      dialog.showModal()
+    })
+  }
+
+  timeoutCell (field, payloadField) {
+    const td = el('td')
+    const editBtn = el('button', { type: 'button', textContent: 'Edit' })
+
+    editBtn.addEventListener('click', () => {
+      const input = el('input', {
+        className: 'timeout-input',
+        type: 'number',
+        min: 1,
+        step: 'any',
+        value: this.session[field] > 0 ? Math.max(1, Math.round(this.session[field] / 60000)) : '',
+        title: 'minutes'
+      })
+      const save = el('button', { type: 'button', textContent: 'Save' })
+      const cancel = el('button', { type: 'button', textContent: 'Cancel' })
+
+      save.addEventListener('click', () => {
+        const proceed = this.session.expiresImmediately(field, input.value)
+          ? this.confirmImmediateExpiry()
+          : Promise.resolve(true)
+        proceed.then((ok) => {
+          if (!ok) {
+            return loadSessions()
+          }
+          return this.session.saveTimeout(payloadField, input.value).then(() => {
+            setStatus('Timeout updated', false)
+            return loadSessions()
+          })
+        }).catch((err) => setStatus(err.message, true))
+      })
+      cancel.addEventListener('click', loadSessions)
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          save.click()
         }
-        return session.saveTimeout(payloadField, input.value).then(() => {
-          setStatus('Timeout updated', false)
-          return loadSessions()
-        })
-      }).catch((err) => setStatus(err.message, true))
-    })
-    cancel.addEventListener('click', loadSessions)
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        save.click()
-      }
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        cancel.click()
-      }
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          cancel.click()
+        }
+      })
+
+      td.replaceChildren(fieldLine([input, ' min']), actionLine([save, cancel]))
+      input.focus()
     })
 
-    td.replaceChildren(fieldLine([input, ' min']), actionLine([save, cancel]))
-    input.focus()
-  })
-
-  td.append(fieldLine([formatDuration(session[field])]), actionLine([editBtn]))
-  return td
+    td.append(fieldLine([SessionRenderer.#formatDuration(this.session[field])]), actionLine([editBtn]))
+    return td
+  }
 }
 
 function renderRows (sessions) {
@@ -202,6 +210,7 @@ function renderRows (sessions) {
     return
   }
   bodyEl.replaceChildren(...sessions.map((session) => {
+    const sessionRenderer = new SessionRenderer(session)
     const checkbox = el('input', { type: 'checkbox', disabled: session.current })
     checkbox.dataset.id = session.id
     checkbox.title = session.current ? 'The current session cannot be removed' : ''
@@ -211,8 +220,8 @@ function renderRows (sessions) {
     }
     return el('tr', {}, [
       selectCell,
-      descriptionCell(session),
-      uuidCell(session),
+      sessionRenderer.descriptionCell(),
+      sessionRenderer.uuidCell(),
       el('td', {
         textContent: session.group || 'unknown',
         title: session.group ? '' : 'The group could not be determined for this session'
@@ -220,8 +229,8 @@ function renderRows (sessions) {
       el('td', { textContent: session.userAgent || 'n/a' }),
       el('td', { textContent: session.started ? new Date(session.started).toLocaleString() : 'n/a' }),
       el('td', { textContent: session.endsAt ? new Date(session.endsAt).toLocaleString() : 'n/a' }),
-      timeoutCell(session, 'timeToLive', 'timeToLiveMinutes'),
-      timeoutCell(session, 'timeToIdle', 'timeToIdleMinutes')
+      sessionRenderer.timeoutCell('timeToLive', 'timeToLiveMinutes'),
+      sessionRenderer.timeoutCell('timeToIdle', 'timeToIdleMinutes')
     ])
   }))
 }
