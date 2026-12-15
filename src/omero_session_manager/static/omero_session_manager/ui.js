@@ -41,7 +41,21 @@ class SessionRenderer {
     this.session = session
   }
 
-  uuidCell () {
+  renderRow () {
+    return el('tr', {}, [
+      this.#selectCell(),
+      this.#descriptionCell(),
+      this.#uuidCell(),
+      this.#groupCell(),
+      this.#userAgentCell(),
+      this.#startedCell(),
+      this.#endsAtCell(),
+      this.#timeoutCell('timeToLive', 'timeToLiveMinutes'),
+      this.#timeoutCell('timeToIdle', 'timeToIdleMinutes')
+    ])
+  }
+
+  #uuidCell () {
     const text = el('span', { className: 'uuid', textContent: MASK })
     const showBtn = el('button', { type: 'button', textContent: 'Show' })
     const copyBtn = el('button', { type: 'button', textContent: 'Copy' })
@@ -75,7 +89,7 @@ class SessionRenderer {
     return el('td', {}, [fieldLine([text]), actionLine([showBtn, copyBtn])])
   }
 
-  descriptionCell () {
+  #descriptionCell () {
     const td = el('td')
     const label = el('span', { textContent: this.session.description || '' })
     const editBtn = el('button', { type: 'button', textContent: this.session.description ? 'Edit' : 'Add description' })
@@ -111,7 +125,7 @@ class SessionRenderer {
     return td
   }
 
-  selectCell () {
+  #selectCell () {
     const checkbox = el('input', { type: 'checkbox', disabled: this.session.current })
     checkbox.dataset.id = this.session.id
     checkbox.title = this.session.current ? 'The current session cannot be removed' : ''
@@ -122,22 +136,22 @@ class SessionRenderer {
     return selectCell
   }
 
-  groupCell () {
+  #groupCell () {
     return el('td', {
       textContent: this.session.group || 'unknown',
       title: this.session.group ? '' : 'The group could not be determined for this session'
     })
   }
 
-  userAgentCell () {
+  #userAgentCell () {
     return el('td', { textContent: this.session.userAgent || 'n/a' })
   }
 
-  startedCell () {
+  #startedCell () {
     return el('td', { textContent: this.session.started ? new Date(this.session.started).toLocaleString() : 'n/a' })
   }
 
-  endsAtCell () {
+  #endsAtCell () {
     return el('td', { textContent: this.session.endsAt ? new Date(this.session.endsAt).toLocaleString() : 'n/a' })
   }
 
@@ -155,7 +169,7 @@ class SessionRenderer {
     return `${(minutes / 1440).toFixed(minutes % 1440 ? 1 : 0)} d`
   }
 
-  confirmImmediateExpiry () {
+  #confirmImmediateExpiry () {
     const dialog = $('ttl-warning-dialog')
     const elapsed = SessionRenderer.formatDuration(Date.now() - this.session.started)
     $('ttl-warning-text').textContent =
@@ -180,7 +194,7 @@ class SessionRenderer {
     })
   }
 
-  timeoutCell (field, payloadField) {
+  #timeoutCell (field, payloadField) {
     const td = el('td')
     const editBtn = el('button', { type: 'button', textContent: 'Edit' })
 
@@ -198,7 +212,7 @@ class SessionRenderer {
 
       save.addEventListener('click', () => {
         const proceed = this.session.expiresImmediately(field, input.value)
-          ? this.confirmImmediateExpiry()
+          ? this.#confirmImmediateExpiry()
           : Promise.resolve(true)
         proceed.then((ok) => {
           if (!ok) {
@@ -239,20 +253,7 @@ function renderRows (sessions) {
     bodyEl.replaceChildren(el('tr', {}, [el('td', { colSpan: 9, textContent: 'No open sessions.' })]))
     return
   }
-  bodyEl.replaceChildren(...sessions.map((session) => {
-    const sessionRenderer = new SessionRenderer(session)
-    return el('tr', {}, [
-      sessionRenderer.selectCell(),
-      sessionRenderer.descriptionCell(),
-      sessionRenderer.uuidCell(),
-      sessionRenderer.groupCell(),
-      sessionRenderer.userAgentCell(),
-      sessionRenderer.startedCell(),
-      sessionRenderer.endsAtCell(),
-      sessionRenderer.timeoutCell('timeToLive', 'timeToLiveMinutes'),
-      sessionRenderer.timeoutCell('timeToIdle', 'timeToIdleMinutes')
-    ])
-  }))
+  bodyEl.replaceChildren(...sessions.map((session) => new SessionRenderer(session).renderRow()))
 }
 
 function selectedIds () {
