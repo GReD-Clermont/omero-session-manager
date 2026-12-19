@@ -87,15 +87,15 @@ class SessionRenderer {
   renderRow () {
     return el('tr', {}, [
       this.#selectCell(),
-      this.#descriptionCell(),
-      this.#uuidCell(),
       this.#userCell(),
       this.#groupCell(),
       this.#userAgentCell(),
+      this.#descriptionCell(),
       this.#startedCell(),
       this.#endsAtCell(),
       this.#timeoutCell('timeToLive', 'timeToLiveMinutes'),
-      this.#timeoutCell('timeToIdle', 'timeToIdleMinutes')
+      this.#timeoutCell('timeToIdle', 'timeToIdleMinutes'),
+      this.#uuidCell(),
     ])
   }
 

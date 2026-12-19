@@ -7,13 +7,13 @@
 import { JSDOM } from 'jsdom'
 
 export const SESSION_CELL_INDEX = {
-  DESCRIPTION: 1,
-  UUID: 2,
-  USER: 3,
-  GROUP: 4,
-  ENDS_AT: 7,
-  TIME_TO_LIVE: 8,
-  IDLE_TIMEOUT: 9
+  USER: 1,
+  GROUP: 2,
+  DESCRIPTION: 4,
+  ENDS_AT: 6,
+  TIME_TO_LIVE: 7,
+  IDLE_TIMEOUT: 8,
+  UUID: 9,
 }
 
 const BODY = `

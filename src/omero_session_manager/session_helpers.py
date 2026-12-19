@@ -103,13 +103,13 @@ class Session:
         """Describe this session for the client. The UUID is deliberately omitted."""
         return {
             "id": self.id,
-            "description": self.get_description(get_session_service(client)),
             "user": self.user_name,
             "group": self.group_name,
+            "userAgent": self.user_agent,
+            "description": self.get_description(get_session_service(client)),
+            "started": self.started,
             "timeToLive": self.time_to_live,
             "timeToIdle": self.time_to_idle,
-            "userAgent": self.user_agent,
-            "started": self.started,
             "current": self.is_current(client),
         }
 
