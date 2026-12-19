@@ -30,6 +30,8 @@ const ROW_B = { id: 2, user: 'bob', current: false, description: '', group: '', 
 
 const $ = (id) => document.getElementById(id)
 const status = () => $('status').textContent
+const createDialog = () => $('create-dialog')
+const warningDialog = () => $('ttl-warning-dialog')
 
 /** Returns the table row at index i. */
 const row = (i) => $('sessions-body').querySelectorAll('tr')[i]
@@ -191,12 +193,12 @@ test('shortening the TTL below the session age asks for confirmation before savi
   button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Edit').click()
   row(0).querySelector('.timeout-input').value = '30'
   button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Save').click()
-  await waitFor(() => $('ttl-warning-dialog').open)
+  await waitFor(() => warningDialog().open)
   assert.match($('ttl-warning-text').textContent, /logged out of the current Session Manager/)
   $('ttl-warning-confirm').click()
   await waitFor(() => status() === 'Timeout updated')
   assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), true)
-  assert.equal($('ttl-warning-dialog').open, false)
+  assert.equal(warningDialog().open, false)
 })
 
 test('cancelling the expiry warning leaves the timeout unchanged', async () => {
@@ -204,9 +206,9 @@ test('cancelling the expiry warning leaves the timeout unchanged', async () => {
   button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Edit').click()
   row(0).querySelector('.timeout-input').value = '30'
   button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Save').click()
-  await waitFor(() => $('ttl-warning-dialog').open)
+  await waitFor(() => warningDialog().open)
   $('ttl-warning-cancel').click()
-  await waitFor(() => !$('ttl-warning-dialog').open)
+  await waitFor(() => !warningDialog().open)
   await waitFor(() => !row(0).querySelector('.timeout-input'))
   assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), false)
 })
@@ -216,10 +218,10 @@ test('dismissing the expiry warning with Escape counts as cancel', async () => {
   button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Edit').click()
   row(0).querySelector('.timeout-input').value = '30'
   button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Save').click()
-  await waitFor(() => $('ttl-warning-dialog').open)
+  await waitFor(() => warningDialog().open)
   const cancelEvent = new window.Event('cancel', { cancelable: true })
-  $('ttl-warning-dialog').dispatchEvent(cancelEvent)
-  await waitFor(() => !$('ttl-warning-dialog').open)
+  warningDialog().dispatchEvent(cancelEvent)
+  await waitFor(() => !warningDialog().open)
   assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), false)
 })
 
@@ -278,8 +280,9 @@ test('select-all checks every session that is not the current one', async () => 
 test('opening the create dialog loads groups and preselects the current one', async () => {
   mockFetch(() => ({ ok: true, groups: ['alpha', 'beta'], current: 'beta' }))
   openCreateDialog()
-  await waitFor(() => $('create-group').options.length === 2)
-  assert.equal($('create-group').value, 'beta')
+  const createGroup = $('create-group')
+  await waitFor(() => createGroup.options.length === 2)
+  assert.equal(createGroup.value, 'beta')
   assert.equal($('create-dialog').open, true)
 })
 
@@ -290,16 +293,17 @@ test('a group loading failure is shown in the create dialog', async () => {
 })
 
 test('closing the create dialog resets the form', async () => {
-  $('create-dialog').showModal()
-  $('create-description').value = 'draft'
+  createDialog().showModal()
+  const createDescription = $('create-description')
+  createDescription.value = 'draft'
   closeCreateDialog()
-  assert.equal($('create-description').value, '')
-  assert.equal($('create-dialog').open, false)
+  assert.equal(createDescription.value, '')
+  assert.equal(createDialog().open, false)
 })
 
 test('submitting the create form creates the session and reloads the list', async () => {
   const calls = route({ handlers: { 'api/sessions/create/': () => ({ ok: true }) } })
-  $('create-dialog').showModal()
+  createDialog().showModal()
   $('create-description').value = 'new run'
   $('create-ttl').value = '60'
   $('create-idle').value = '15'
@@ -314,15 +318,15 @@ test('submitting the create form creates the session and reloads the list', asyn
     timeToLiveMinutes: '60',
     timeToIdleMinutes: '15'
   })
-  assert.equal($('create-dialog').open, false)
+  assert.equal(createDialog().open, false)
   await waitFor(() => $('create-submit').disabled === false)
 })
 
 test('a failed create keeps the dialog open and shows the error', async () => {
   route({ handlers: { 'api/sessions/create/': () => ({ ok: false, error: 'quota' }) } })
-  $('create-dialog').showModal()
+  createDialog().showModal()
   submitCreate({ preventDefault: () => {} })
   await waitFor(() => $('create-error').textContent === 'quota')
   await waitFor(() => $('create-submit').disabled === false)
-  assert.equal($('create-dialog').open, true)
+  assert.equal(createDialog().open, true)
 })
