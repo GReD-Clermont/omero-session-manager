@@ -13,7 +13,7 @@ export const SESSION_CELL_INDEX = {
   ENDS_AT: 6,
   TIME_TO_LIVE: 7,
   IDLE_TIMEOUT: 8,
-  UUID: 9,
+  UUID: 9
 }
 
 const BODY = `

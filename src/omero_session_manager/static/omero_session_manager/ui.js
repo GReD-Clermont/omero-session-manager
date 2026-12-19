@@ -95,7 +95,7 @@ class SessionRenderer {
       this.#endsAtCell(),
       this.#timeoutCell('timeToLive', 'timeToLiveMinutes'),
       this.#timeoutCell('timeToIdle', 'timeToIdleMinutes'),
-      this.#uuidCell(),
+      this.#uuidCell()
     ])
   }
 
