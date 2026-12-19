@@ -13,6 +13,7 @@ import {
 
 const ROW_A = {
   id: 1,
+  user: 'ada',
   current: true,
   description: 'analysis',
   group: 'lab',
@@ -21,7 +22,7 @@ const ROW_A = {
   timeToLive: 7200000,
   timeToIdle: 0
 }
-const ROW_B = { id: 2, current: false, description: '', group: '', started: null, timeToLive: 0, timeToIdle: 0 }
+const ROW_B = { id: 2, user: 'bob', current: false, description: '', group: '', started: null, timeToLive: 0, timeToIdle: 0 }
 
 beforeEach(() => {
   installDom()
@@ -42,22 +43,35 @@ test('timeouts are formatted as min, h, d or none', async () => {
     { ...ROW_B, id: 4, timeToLive: 2 * 1440 * 60000, timeToIdle: 0 }
   ])
   const rows = body().querySelectorAll('tr')
-  assert.equal(rows[0].cells[7].querySelector('.field').textContent, '30 min')
-  assert.equal(rows[0].cells[8].querySelector('.field').textContent, '1.5 h')
-  assert.equal(rows[1].cells[7].querySelector('.field').textContent, '2 d')
-  assert.equal(rows[1].cells[8].querySelector('.field').textContent, 'none')
+  assert.equal(rows[0].cells[8].querySelector('.field').textContent, '30 min')
+  assert.equal(rows[0].cells[9].querySelector('.field').textContent, '1.5 h')
+  assert.equal(rows[1].cells[8].querySelector('.field').textContent, '2 d')
+  assert.equal(rows[1].cells[9].querySelector('.field').textContent, 'none')
 })
 
 test('endsAt is n/a without a start time or TTL', async () => {
   await render([ROW_A, ROW_B])
   const rows = body().querySelectorAll('tr')
-  assert.equal(rows[0].cells[6].textContent, new Date(ROW_A.started + ROW_A.timeToLive).toLocaleString())
-  assert.equal(rows[1].cells[6].textContent, 'n/a')
+  assert.equal(rows[0].cells[7].textContent, new Date(ROW_A.started + ROW_A.timeToLive).toLocaleString())
+  assert.equal(rows[1].cells[7].textContent, 'n/a')
 })
 
 test('an empty list shows a placeholder', async () => {
   await render([])
   assert.equal(body().textContent, 'No open sessions.')
+})
+
+test('the user column shows the session owner', async () => {
+  await render([ROW_A, ROW_B])
+  const rows = body().querySelectorAll('tr')
+  assert.equal(rows[0].cells[3].textContent, 'ada')
+  assert.equal(rows[1].cells[3].textContent, 'bob')
+})
+
+test('the user column shows unknown when no owner is available', async () => {
+  await render([{ ...ROW_B, user: '' }])
+  const rows = body().querySelectorAll('tr')
+  assert.equal(rows[0].cells[3].textContent, 'unknown')
 })
 
 test('the current session checkbox is disabled and marked', async () => {
@@ -68,7 +82,7 @@ test('the current session checkbox is disabled and marked', async () => {
   assert.equal(rows[0].querySelector('.badge').textContent, 'current')
   assert.equal(rows[1].querySelector('input[type=checkbox]').disabled, false)
   assert.equal(rows[1].querySelector('.badge'), null)
-  assert.equal(rows[1].cells[3].textContent, 'unknown')
+  assert.equal(rows[1].cells[4].textContent, 'unknown')
 })
 
 test('the remove button is enabled only when a session is checked', async () => {

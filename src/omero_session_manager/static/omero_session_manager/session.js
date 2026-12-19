@@ -109,6 +109,7 @@ export class SessionManager {
 
 export class Session {
   /** @type {number} */ id
+  /** @type {string} */ user
   /** @type {?string} */ group
   /** @type {number} milliseconds, 0 means none */ timeToLive
   /** @type {number} milliseconds, 0 means none */ timeToIdle

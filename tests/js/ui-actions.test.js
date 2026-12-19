@@ -17,6 +17,7 @@ import {
 
 const ROW_A = {
   id: 1,
+  user: 'ada',
   current: true,
   description: 'analysis',
   group: 'lab',
@@ -25,7 +26,7 @@ const ROW_A = {
   timeToLive: 7200000,
   timeToIdle: 0
 }
-const ROW_B = { id: 2, current: false, description: '', group: '', started: null, timeToLive: 0, timeToIdle: 0 }
+const ROW_B = { id: 2, user: 'bob', current: false, description: '', group: '', started: null, timeToLive: 0, timeToIdle: 0 }
 
 const $ = (id) => document.getElementById(id)
 const status = () => $('status').textContent
@@ -145,11 +146,11 @@ test('a failed description save is reported in the status line', async () => {
 
 test('the timeout editor shows the current value in minutes and saves it', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 7, 'Edit').click()
+  button(0, 8, 'Edit').click()
   const input = row(0).querySelector('.timeout-input')
   assert.equal(input.value, '120')
   input.value = '90'
-  button(0, 7, 'Save').click()
+  button(0, 8, 'Save').click()
   await waitFor(() => status() === 'Timeout updated')
   const save = calls.find((c) => c.url === 'api/sessions/1/timeouts/')
   assert.deepEqual(JSON.parse(save.init.body), { timeToLiveMinutes: '90' })
@@ -157,12 +158,12 @@ test('the timeout editor shows the current value in minutes and saves it', async
 
 test('Enter and Escape work in the timeout editor', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 8, 'Edit').click()
+  button(0, 9, 'Edit').click()
   row(0).querySelector('.timeout-input').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }))
   await waitFor(() => !row(0).querySelector('.timeout-input'))
   assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), false)
 
-  button(0, 8, 'Edit').click()
+  button(0, 9, 'Edit').click()
   row(0).querySelector('.timeout-input').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }))
   await waitFor(() => status() === 'Timeout updated')
   const save = calls.find((c) => c.url === 'api/sessions/1/timeouts/')
@@ -171,25 +172,25 @@ test('Enter and Escape work in the timeout editor', async () => {
 
 test('a failed timeout save is reported in the status line', async () => {
   await loadTable([ROW_A], { 'api/sessions/1/timeouts/': () => ({ ok: false }) })
-  button(0, 7, 'Edit').click()
-  button(0, 7, 'Save').click()
+  button(0, 8, 'Edit').click()
+  button(0, 8, 'Save').click()
   await waitFor(() => status() === 'Could not update timeout')
   assert.equal($('status').className, 'status error')
 })
 
 test('cancelling the timeout editor restores the list without saving', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 7, 'Edit').click()
-  button(0, 7, 'Cancel').click()
+  button(0, 8, 'Edit').click()
+  button(0, 8, 'Cancel').click()
   await waitFor(() => !row(0).querySelector('.timeout-input'))
   assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), false)
 })
 
 test('shortening the TTL below the session age asks for confirmation before saving', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 7, 'Edit').click()
+  button(0, 8, 'Edit').click()
   row(0).querySelector('.timeout-input').value = '30'
-  button(0, 7, 'Save').click()
+  button(0, 8, 'Save').click()
   await waitFor(() => $('ttl-warning-dialog').open)
   assert.match($('ttl-warning-text').textContent, /logged out of the current Session Manager/)
   $('ttl-warning-confirm').click()
@@ -200,9 +201,9 @@ test('shortening the TTL below the session age asks for confirmation before savi
 
 test('cancelling the expiry warning leaves the timeout unchanged', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 7, 'Edit').click()
+  button(0, 8, 'Edit').click()
   row(0).querySelector('.timeout-input').value = '30'
-  button(0, 7, 'Save').click()
+  button(0, 8, 'Save').click()
   await waitFor(() => $('ttl-warning-dialog').open)
   $('ttl-warning-cancel').click()
   await waitFor(() => !$('ttl-warning-dialog').open)
@@ -212,9 +213,9 @@ test('cancelling the expiry warning leaves the timeout unchanged', async () => {
 
 test('dismissing the expiry warning with Escape counts as cancel', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 7, 'Edit').click()
+  button(0, 8, 'Edit').click()
   row(0).querySelector('.timeout-input').value = '30'
-  button(0, 7, 'Save').click()
+  button(0, 8, 'Save').click()
   await waitFor(() => $('ttl-warning-dialog').open)
   const cancelEvent = new window.Event('cancel', { cancelable: true })
   $('ttl-warning-dialog').dispatchEvent(cancelEvent)
