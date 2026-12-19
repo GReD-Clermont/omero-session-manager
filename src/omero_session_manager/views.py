@@ -4,9 +4,9 @@
 import json
 from typing import Any, Callable
 
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import render
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from omero.gateway import BlitzGateway, ExperimenterWrapper
 from omeroweb.decorators import login_required
 
@@ -84,19 +84,41 @@ def api_groups_list(request: HttpRequest, conn: BlitzGateway, **kwargs) -> JsonR
 
 
 @login_required()
-@require_GET
+@require_http_methods(["GET", "POST", "DELETE"])
 @_guard
-def api_sessions_list(request: HttpRequest, conn: BlitzGateway, **kwargs) -> JsonResponse:
-    """Return a list of open sessions for the current user."""
-    session_manager = SessionManager(conn.c)
-    return _json({"ok": True, "sessions": session_manager.rows})
+def api_sessions(request: HttpRequest, conn: BlitzGateway, **kwargs) -> JsonResponse:
+    """List, create, or batch-delete sessions for the current user."""
+    if request.method == "GET":
+        return _list_sessions(conn)
+    elif request.method == "POST":
+        return _create_session(request, conn)
+    elif request.method == "DELETE":
+        return _delete_sessions(request, conn)
+    else:
+        return _json({"ok": False, "error": "Method not allowed"}, 405)
+
+
+@login_required()
+@require_http_methods(["GET", "PATCH", "DELETE"])
+@_guard
+def api_session_detail(request: HttpRequest, session_id: str | int, conn: BlitzGateway, **kwargs) -> JsonResponse:
+    """Get, update or delete a single session."""
+    if request.method == "GET":
+        return _get_session(conn, int(session_id))
+    if request.method == "PATCH":
+        return _update_session(request, conn, int(session_id))
+    elif request.method == "DELETE":
+        return _delete_session(conn, int(session_id))
+    return _json({"ok": False, "error": "Method not allowed"}, 405)
 
 
 @login_required()
 @require_POST
 @_guard
 def api_session_uuid(request: HttpRequest, session_id: str | int, conn: BlitzGateway, **kwargs) -> JsonResponse:
-    """Return one session UUID, only when explicitly requested."""
+    """Return one session UUID, only when explicitly requested.
+    POST (not GET) for security reasons.
+    """
     session_manager = SessionManager(conn.c)
     session = session_manager.find_session(int(session_id))
     if session is None:
@@ -104,50 +126,71 @@ def api_session_uuid(request: HttpRequest, session_id: str | int, conn: BlitzGat
     return _json({"ok": True, "uuid": session.uuid})
 
 
-@login_required()
-@require_POST
-@_guard
-def api_session_description(request: HttpRequest, session_id: str | int, conn: BlitzGateway, **kwargs) -> JsonResponse:
-    """Change the description of an open session."""
-    try:
-        description = clean_description(_body(request).get("description", ""))
-    except ValueError as exc:
-        raise BadRequest(str(exc))
-
+def _get_session(conn: BlitzGateway, session_id: int) -> JsonResponse:
+    """Return the session manager and the session for the given id, or raise 404."""
     session_manager = SessionManager(conn.c)
-    session = session_manager.find_session(int(session_id))
+    session = session_manager.find_session(session_id)
     if session is None:
         return _json({"ok": False, "error": "Session not found"}, 404)
-    session.set_description(session_manager.session_service, description)
-    return _json({"ok": True, "id": int(session_id), "description": description})
+    return _json({"ok": True, "session": session.to_row(conn.c)})
 
 
-@login_required()
-@require_POST
-@_guard
-def api_session_timeouts(request: HttpRequest, session_id: str | int, conn: BlitzGateway, **kwargs) -> JsonResponse:
-    """Change timeToLive and/or timeToIdle of an open session."""
+def _update_session(request: HttpRequest, conn: BlitzGateway, session_id: int) -> JsonResponse:
+    """Change the description and/or timeouts of an open session."""
     data = _body(request)
+    description = None
     try:
+        if "description" in data:
+            description = clean_description(data["description"])
         time_to_live = timeout_update_millis(data.get("timeToLiveMinutes"))
         time_to_idle = timeout_update_millis(data.get("timeToIdleMinutes"))
     except ValueError as exc:
         raise BadRequest(str(exc))
-    if time_to_live is None and time_to_idle is None:
-        raise BadRequest("Provide timeToLiveMinutes and/or timeToIdleMinutes")
-
+    if description is None and time_to_live is None and time_to_idle is None:
+        raise BadRequest("Provide description, timeToLiveMinutes and/or timeToIdleMinutes")
     session_manager = SessionManager(conn.c)
-    session = session_manager.find_session(int(session_id))
+    session = session_manager.find_session(session_id)
     if session is None:
         return _json({"ok": False, "error": "Session not found"}, 404)
-    session.set_timeouts(session_manager.client, time_to_live, time_to_idle)
-    return _json({"ok": True, "id": int(session_id)})
+
+    updated: dict[str, Any] = {"id": session_id}
+
+    if description is not None:
+        session.set_description(session_manager.session_service, description)
+        updated["description"] = description
+
+    if time_to_live is not None or time_to_idle is not None:
+        session.set_timeouts(session_manager.client, time_to_live, time_to_idle)
+        if time_to_live is not None:
+            updated["timeToLive"] = time_to_live
+        if time_to_idle is not None:
+            updated["timeToIdle"] = time_to_idle
+
+    return _json({"ok": True, **updated})
 
 
-@login_required()
-@require_POST
-@_guard
-def api_session_create(request: HttpRequest, conn: BlitzGateway, **kwargs) -> JsonResponse:
+def _delete_session(conn: BlitzGateway, session_id: int) -> JsonResponse:
+    """Close the session with the given id, except if it is the current session."""
+    session_manager = SessionManager(conn.c)
+    session = session_manager.find_session(session_id)
+    if session is None:
+        return _json({"ok": False, "error": "Session not found"}, 404)
+    if session.is_current(conn.c):
+        return _json({"ok": False, "error": "Cannot remove the current session"}, 400)
+    try:
+        session_manager.close_session(session)
+    except Exception as exc:
+        return _json({"ok": False, "error": _error_text(exc)}, 500)
+    return _json({"ok": True, "id": session_id})
+
+
+def _list_sessions(conn: BlitzGateway) -> JsonResponse:
+    """Return the sessions list."""
+    session_manager = SessionManager(conn.c)
+    return _json({"ok": True, "sessions": session_manager.rows})
+
+
+def _create_session(request: HttpRequest, conn: BlitzGateway) -> JsonResponse:
     """Open a new session for the current user, optionally described."""
     data = _body(request)
     try:
@@ -171,10 +214,7 @@ def api_session_create(request: HttpRequest, conn: BlitzGateway, **kwargs) -> Js
     return _json({"ok": True, "id": session.id, "description": description})
 
 
-@login_required()
-@require_POST
-@_guard
-def api_sessions_delete(request: HttpRequest, conn: BlitzGateway, **kwargs) -> JsonResponse:
+def _delete_sessions(request: HttpRequest, conn: BlitzGateway) -> JsonResponse:
     """Close one or more sessions, except the current one."""
     session_ids = _body(request).get("ids")
     if not isinstance(session_ids, list) \

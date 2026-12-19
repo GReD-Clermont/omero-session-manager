@@ -47,7 +47,7 @@ function button (rowIndex, cellIndex, label) {
  */
 function route ({ sessions = [ROW_A, ROW_B], handlers = {} } = {}) {
   return mockFetch((url, init) => {
-    if (url === 'api/sessions/') {
+    if (url === 'api/sessions/' && (!init.method || init.method === 'GET')) {
       return { ok: true, sessions }
     }
     if (handlers[url]) {
@@ -130,16 +130,16 @@ test('Enter in the description input saves and Escape cancels', async () => {
   input.value = 'renamed'
   input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }))
   await waitFor(() => !row(0).querySelector('.description-input'))
-  assert.equal(calls.some((c) => c.url === 'api/sessions/1/description/'), false)
+  assert.equal(calls.some((c) => c.url === 'api/sessions/1/' && c.init.method === 'PATCH'), false)
 
   button(0, SESSION_CELL_INDEX.DESCRIPTION, 'Edit').click()
   row(0).querySelector('.description-input').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }))
   await waitFor(() => status() === 'Session description saved')
-  assert.equal(calls.filter((c) => c.url === 'api/sessions/1/description/').length, 1)
+  assert.equal(calls.filter((c) => c.url === 'api/sessions/1/' && c.init.method === 'PATCH').length, 1)
 })
 
 test('a failed description save is reported in the status line', async () => {
-  await loadTable([ROW_A], { 'api/sessions/1/description/': () => ({ ok: false, error: 'too long' }) })
+  await loadTable([ROW_A], { 'api/sessions/1/': () => ({ ok: false, error: 'too long' }) })
   button(0, SESSION_CELL_INDEX.DESCRIPTION, 'Edit').click()
   button(0, SESSION_CELL_INDEX.DESCRIPTION, 'Save').click()
   await waitFor(() => status() === 'too long')
@@ -154,7 +154,7 @@ test('the timeout editor shows the current value in minutes and saves it', async
   input.value = '90'
   button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Save').click()
   await waitFor(() => status() === 'Timeout updated')
-  const save = calls.find((c) => c.url === 'api/sessions/1/timeouts/')
+  const save = calls.find((c) => c.url === 'api/sessions/1/' && c.init.method === 'PATCH')
   assert.deepEqual(JSON.parse(save.init.body), { timeToLiveMinutes: '90' })
 })
 
@@ -163,17 +163,17 @@ test('Enter and Escape work in the timeout editor', async () => {
   button(0, SESSION_CELL_INDEX.IDLE_TIMEOUT, 'Edit').click()
   row(0).querySelector('.timeout-input').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }))
   await waitFor(() => !row(0).querySelector('.timeout-input'))
-  assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), false)
+  assert.equal(calls.some((c) => c.url === 'api/sessions/1/' && c.init.method === 'PATCH'), false)
 
   button(0, SESSION_CELL_INDEX.IDLE_TIMEOUT, 'Edit').click()
   row(0).querySelector('.timeout-input').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }))
   await waitFor(() => status() === 'Timeout updated')
-  const save = calls.find((c) => c.url === 'api/sessions/1/timeouts/')
+  const save = calls.find((c) => c.url === 'api/sessions/1/' && c.init.method === 'PATCH')
   assert.deepEqual(JSON.parse(save.init.body), { timeToIdleMinutes: '' })
 })
 
 test('a failed timeout save is reported in the status line', async () => {
-  await loadTable([ROW_A], { 'api/sessions/1/timeouts/': () => ({ ok: false }) })
+  await loadTable([ROW_A], { 'api/sessions/1/': () => ({ ok: false }) })
   button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Edit').click()
   button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Save').click()
   await waitFor(() => status() === 'Could not update timeout')
@@ -185,7 +185,7 @@ test('cancelling the timeout editor restores the list without saving', async () 
   button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Edit').click()
   button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Cancel').click()
   await waitFor(() => !row(0).querySelector('.timeout-input'))
-  assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), false)
+  assert.equal(calls.some((c) => c.url === 'api/sessions/1/' && c.init.method === 'PATCH'), false)
 })
 
 test('shortening the TTL below the session age asks for confirmation before saving', async () => {
@@ -197,7 +197,7 @@ test('shortening the TTL below the session age asks for confirmation before savi
   assert.match($('ttl-warning-text').textContent, /logged out of the current Session Manager/)
   $('ttl-warning-confirm').click()
   await waitFor(() => status() === 'Timeout updated')
-  assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), true)
+  assert.equal(calls.some((c) => c.url === 'api/sessions/1/' && c.init.method === 'PATCH'), true)
   assert.equal(warningDialog().open, false)
 })
 
@@ -210,7 +210,7 @@ test('cancelling the expiry warning leaves the timeout unchanged', async () => {
   $('ttl-warning-cancel').click()
   await waitFor(() => !warningDialog().open)
   await waitFor(() => !row(0).querySelector('.timeout-input'))
-  assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), false)
+  assert.equal(calls.some((c) => c.url === 'api/sessions/1/' && c.init.method === 'PATCH'), false)
 })
 
 test('dismissing the expiry warning with Escape counts as cancel', async () => {
@@ -222,7 +222,7 @@ test('dismissing the expiry warning with Escape counts as cancel', async () => {
   const cancelEvent = new window.Event('cancel', { cancelable: true })
   warningDialog().dispatchEvent(cancelEvent)
   await waitFor(() => !warningDialog().open)
-  assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), false)
+  assert.equal(calls.some((c) => c.url === 'api/sessions/1/' && c.init.method === 'PATCH'), false)
 })
 
 test('removeSelected does nothing when the user declines', async () => {
@@ -230,25 +230,25 @@ test('removeSelected does nothing when the user declines', async () => {
   window.confirm = () => false
   row(0).querySelector('input[type=checkbox]').checked = true
   removeSelected()
-  assert.equal(calls.some((c) => c.url === 'api/sessions/delete/'), false)
+  assert.equal(calls.some((c) => c.init.method === 'DELETE'), false)
 })
 
 test('removeSelected deletes the checked sessions and reloads', async () => {
   const calls = await loadTable([ROW_B], {
-    'api/sessions/delete/': () => ({ ok: true, closed: [2] })
+    'api/sessions/': () => ({ ok: true, closed: [2] })
   })
   window.confirm = () => true
   row(0).querySelector('input[type=checkbox]').checked = true
   removeSelected()
   await waitFor(() => status() === 'Removed 1 session(s)')
-  const del = calls.find((c) => c.url === 'api/sessions/delete/')
+  const del = calls.find((c) => c.url === 'api/sessions/' && c.init.method === 'DELETE')
   assert.deepEqual(JSON.parse(del.init.body), { ids: [2] })
-  assert.equal(calls.filter((c) => c.url === 'api/sessions/').length, 2)
+  assert.equal(calls.filter((c) => c.url === 'api/sessions/' && (!c.init.method || c.init.method === 'GET')).length, 2)
 })
 
 test('removeSelected reports per-session errors', async () => {
   await loadTable([ROW_B], {
-    'api/sessions/delete/': () => ({ ok: true, closed: [], errors: [{ error: 'busy' }, { error: 'gone' }] })
+    'api/sessions/': () => ({ ok: true, closed: [], errors: [{ error: 'busy' }, { error: 'gone' }] })
   })
   window.confirm = () => true
   row(0).querySelector('input[type=checkbox]').checked = true
@@ -258,7 +258,7 @@ test('removeSelected reports per-session errors', async () => {
 })
 
 test('removeSelected reports a failed removal', async () => {
-  await loadTable([ROW_B], { 'api/sessions/delete/': () => ({ ok: false }) })
+  await loadTable([ROW_B], { 'api/sessions/': () => ({ ok: false }) })
   window.confirm = () => true
   row(0).querySelector('input[type=checkbox]').checked = true
   removeSelected()
@@ -302,7 +302,7 @@ test('closing the create dialog resets the form', async () => {
 })
 
 test('submitting the create form creates the session and reloads the list', async () => {
-  const calls = route({ handlers: { 'api/sessions/create/': () => ({ ok: true }) } })
+  const calls = route({ handlers: { 'api/sessions/': () => ({ ok: true }) } })
   createDialog().showModal()
   $('create-description').value = 'new run'
   $('create-ttl').value = '60'
@@ -311,7 +311,7 @@ test('submitting the create form creates the session and reloads the list', asyn
   submitCreate({ preventDefault: () => { prevented = true } })
   await waitFor(() => status() === 'Session created')
   assert.equal(prevented, true)
-  const create = calls.find((c) => c.url === 'api/sessions/create/')
+  const create = calls.find((c) => c.url === 'api/sessions/' && c.init.method === 'POST')
   assert.deepEqual(JSON.parse(create.init.body), {
     group: '',
     description: 'new run',
@@ -323,7 +323,7 @@ test('submitting the create form creates the session and reloads the list', asyn
 })
 
 test('a failed create keeps the dialog open and shows the error', async () => {
-  route({ handlers: { 'api/sessions/create/': () => ({ ok: false, error: 'quota' }) } })
+  route({ handlers: { 'api/sessions/': () => ({ ok: false, error: 'quota' }) } })
   createDialog().showModal()
   submitCreate({ preventDefault: () => {} })
   await waitFor(() => $('create-error').textContent === 'quota')

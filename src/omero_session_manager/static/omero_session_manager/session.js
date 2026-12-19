@@ -36,21 +36,25 @@ function parseJson (rsp) {
 }
 
 /**
- * Sends a POST request with the given payload and returns a promise that resolves to the parsed JSON response.
- * @param url The URL to send the POST request to.
- * @param payload The payload to send in the request body (default is an empty object).
+ * Sends an HTTP request with the given method and payload, and returns a promise that resolves to the parsed JSON response.
+ * @param url The URL to send the request to.
+ * @param method The HTTP method (GET, POST, PATCH, DELETE).
+ * @param payload The payload to send in the request body (default is an empty object, ignored for GET).
  * @returns {Promise<unknown>} The parsed JSON response from the server.
  */
-function post (url, payload = {}) {
-  return fetch(url, {
-    method: 'POST',
+function request (url, method = 'GET', payload = null) {
+  const init = {
+    method,
     credentials: 'same-origin',
     headers: {
-      'X-CSRFToken': csrfToken(),
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(payload)
-  }).then(parseJson)
+      'X-CSRFToken': csrfToken()
+    }
+  }
+  if (method !== 'GET' && payload !== null) {
+    init.headers['Content-Type'] = 'application/json'
+    init.body = JSON.stringify(payload)
+  }
+  return fetch(url, init).then(parseJson)
 }
 
 /**
@@ -93,7 +97,7 @@ export class SessionManager {
    * @returns {Promise<*>} The checked response data.
    */
   static create (payload) {
-    return post('api/sessions/create/', payload)
+    return request('api/sessions/', 'POST', payload)
       .then((data) => checkOk(data, 'Could not create session'))
   }
 
@@ -103,7 +107,7 @@ export class SessionManager {
    * @returns {Promise<*>} The raw response: partial failures are reported per session by the caller.
    */
   static deleteMany (ids) {
-    return post('api/sessions/delete/', { ids })
+    return request('api/sessions/', 'DELETE', { ids })
   }
 }
 
@@ -141,7 +145,19 @@ export class Session {
    * @returns {Promise<string>} See above.
    * */
   fetchUuid () {
-    return post(`api/sessions/${this.id}/uuid/`).then((data) => checkOk(data, 'Could not get UUID').uuid)
+    return request(`api/sessions/${this.id}/uuid/`, 'POST')
+      .then((data) => checkOk(data, 'Could not get UUID').uuid)
+  }
+
+  /**
+   * Patches the session on the server with the given fields.
+   * @param patch An object with fields to update (description, timeToLiveMinutes, timeToIdleMinutes).
+   * @param error The error message when the server does not provide one.
+   * @returns {Promise<*>} A promise that resolves to the server response.
+   */
+  update (patch, error = 'Could not update session') {
+    return request(`api/sessions/${this.id}/`, 'PATCH', patch)
+      .then((data) => checkOk(data, error))
   }
 
   /**
@@ -150,8 +166,7 @@ export class Session {
    * @returns {Promise<*>} A promise that resolves to the server response after attempting to save the description.
    */
   saveDescription (description) {
-    return post(`api/sessions/${this.id}/description/`, { description })
-      .then((data) => checkOk(data, 'Could not save description'))
+    return this.update({ description }, 'Could not save description')
   }
 
   /**
@@ -161,8 +176,7 @@ export class Session {
    * @returns {Promise<*>} A promise that resolves to the server response after attempting to save the timeout.
    */
   saveTimeout (payloadField, value) {
-    return post(`api/sessions/${this.id}/timeouts/`, { [payloadField]: value })
-      .then((data) => checkOk(data, 'Could not update timeout'))
+    return this.update({ [payloadField]: value }, 'Could not update timeout')
   }
 
   /**

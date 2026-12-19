@@ -107,9 +107,9 @@ test('loadSessions reports load errors in the status line', async () => {
   assert.equal(status().className, 'status error')
 })
 
-test('saving a description posts it and reloads the list', async () => {
+test('saving a description patches it and reloads the list', async () => {
   await render([ROW_A])
-  const calls = mockFetch((url) => (url.includes('description')
+  const calls = mockFetch((url, init) => (url === 'api/sessions/1/' && init.method === 'PATCH'
     ? { ok: true }
     : { ok: true, sessions: [{ ...ROW_A, description: 'new text' }] }))
   body().querySelector('button').click() // "Edit" on the description cell
@@ -120,7 +120,7 @@ test('saving a description posts it and reloads the list', async () => {
   body().querySelectorAll('button')[0].click() // "Save"
   await waitFor(() => status().textContent === 'Session description saved')
 
-  const save = calls.find((c) => c.url === 'api/sessions/1/description/')
+  const save = calls.find((c) => c.url === 'api/sessions/1/' && c.init.method === 'PATCH')
   assert.deepEqual(JSON.parse(save.init.body), { description: 'new text' })
-  assert.equal(calls.filter((c) => c.url === 'api/sessions/').length, 1)
+  assert.equal(calls.filter((c) => c.url === 'api/sessions/' && (!c.init.method || c.init.method === 'GET')).length, 1)
 })

@@ -48,21 +48,22 @@ API
      - ``api/sessions/``
      - list sessions (no UUID)
    * - POST
-     - ``api/sessions/create/``
+     - ``api/sessions/``
      - body ``{"description": "...", "timeToLiveMinutes": 60, "timeToIdleMinutes": 10, "group": "..."}``
        (all optional; 0/empty = server default).
+   * - PATCH
+     - ``api/sessions/<id>/``
+     - body ``{"description": "...", "timeToLiveMinutes": 60, "timeToIdleMinutes": 10}``
+       (any subset; at least one field required).
+   * - DELETE
+     - ``api/sessions/<id>/``
+     - close a single session (the current one is protected).
+   * - DELETE
+     - ``api/sessions/``
+     - body ``{"ids": [1, 2]}`` — close multiple sessions (the current one is protected).
    * - POST
      - ``api/sessions/<id>/uuid/``
      - reveal one UUID
-   * - POST
-     - ``api/sessions/<id>/timeouts/``
-     - body ``{"timeToLiveMinutes": 60, "timeToIdleMinutes": 10}`` (at least one, > 0)
-   * - POST
-     - ``api/sessions/<id>/description/``
-     - body ``{"description": "..."}``
-   * - POST
-     - ``api/sessions/delete/``
-     - body ``{"ids": [1, 2]}``
 
 Tests
 -----
