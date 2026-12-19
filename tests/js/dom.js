@@ -6,6 +6,16 @@
 // Shared jsdom fixture for the front-end tests. Element IDs must match index.html.
 import { JSDOM } from 'jsdom'
 
+export const SESSION_CELL_INDEX = {
+  DESCRIPTION: 1,
+  UUID: 2,
+  USER: 3,
+  GROUP: 4,
+  ENDS_AT: 7,
+  TIME_TO_LIVE: 8,
+  IDLE_TIMEOUT: 9
+}
+
 const BODY = `
   <div id="welcome"></div>
   <button id="create">Create</button>

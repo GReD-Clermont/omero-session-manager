@@ -5,7 +5,7 @@
 
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { installDom, mockFetch, waitFor } from './dom.js'
+import { installDom, mockFetch, SESSION_CELL_INDEX, waitFor } from './dom.js'
 import {
   closeCreateDialog,
   loadSessions,
@@ -72,17 +72,17 @@ beforeEach(() => {
 
 test('Show reveals the UUID and Hide masks it again', async () => {
   await loadTable([ROW_A], { 'api/sessions/1/uuid/': () => ({ ok: true, uuid: 'uuid-1' }) })
-  button(0, 2, 'Show').click()
-  await waitFor(() => button(0, 2, 'Hide'))
-  assert.equal(row(0).cells[2].querySelector('.uuid').textContent, 'uuid-1')
-  button(0, 2, 'Hide').click()
-  assert.equal(button(0, 2, 'Show').textContent, 'Show')
-  assert.notEqual(row(0).cells[2].querySelector('.uuid').textContent, 'uuid-1')
+  button(0, SESSION_CELL_INDEX.UUID, 'Show').click()
+  await waitFor(() => button(0, SESSION_CELL_INDEX.UUID, 'Hide'))
+  assert.equal(row(0).cells[SESSION_CELL_INDEX.UUID].querySelector('.uuid').textContent, 'uuid-1')
+  button(0, SESSION_CELL_INDEX.UUID, 'Hide').click()
+  assert.equal(button(0, SESSION_CELL_INDEX.UUID, 'Show').textContent, 'Show')
+  assert.notEqual(row(0).cells[SESSION_CELL_INDEX.UUID].querySelector('.uuid').textContent, 'uuid-1')
 })
 
 test('a failed UUID reveal reports the error in the status line', async () => {
   await loadTable([ROW_A], { 'api/sessions/1/uuid/': () => ({ ok: false, error: 'no uuid' }) })
-  button(0, 2, 'Show').click()
+  button(0, SESSION_CELL_INDEX.UUID, 'Show').click()
   await waitFor(() => status() === 'no uuid')
   assert.equal(status(), 'no uuid')
   assert.equal($('status').className, 'status error')
@@ -95,7 +95,7 @@ test('Copy writes the UUID to the clipboard', async () => {
     configurable: true
   })
   await loadTable([ROW_A], { 'api/sessions/1/uuid/': () => ({ ok: true, uuid: 'uuid-2' }) })
-  button(0, 2, 'Copy').click()
+  button(0, SESSION_CELL_INDEX.UUID, 'Copy').click()
   await waitFor(() => status() === 'UUID copied to clipboard')
   assert.deepEqual(written, ['uuid-2'])
 })
@@ -106,31 +106,31 @@ test('a clipboard failure is reported in the status line', async () => {
     configurable: true
   })
   await loadTable([ROW_A], { 'api/sessions/1/uuid/': () => ({ ok: true, uuid: 'uuid-3' }) })
-  button(0, 2, 'Copy').click()
+  button(0, SESSION_CELL_INDEX.UUID, 'Copy').click()
   await waitFor(() => status() === 'denied')
   assert.equal($('status').className, 'status error')
 })
 
 test('Add description is shown when the session has none, and Cancel restores the list', async () => {
   const calls = await loadTable([ROW_B])
-  assert.equal(button(0, 1, 'Add description').textContent, 'Add description')
-  button(0, 1, 'Add description').click()
+  assert.equal(button(0, SESSION_CELL_INDEX.DESCRIPTION, 'Add description').textContent, 'Add description')
+  button(0, SESSION_CELL_INDEX.DESCRIPTION, 'Add description').click()
   assert.equal(row(0).querySelector('.description-input').value, '')
-  button(0, 1, 'Cancel').click()
+  button(0, SESSION_CELL_INDEX.DESCRIPTION, 'Cancel').click()
   await waitFor(() => !row(0)?.querySelector('.description-input'))
   assert.equal(calls.filter((c) => c.url === 'api/sessions/').length, 2)
 })
 
 test('Enter in the description input saves and Escape cancels', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 1, 'Edit').click()
+  button(0, SESSION_CELL_INDEX.DESCRIPTION, 'Edit').click()
   const input = row(0).querySelector('.description-input')
   input.value = 'renamed'
   input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }))
   await waitFor(() => !row(0).querySelector('.description-input'))
   assert.equal(calls.some((c) => c.url === 'api/sessions/1/description/'), false)
 
-  button(0, 1, 'Edit').click()
+  button(0, SESSION_CELL_INDEX.DESCRIPTION, 'Edit').click()
   row(0).querySelector('.description-input').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }))
   await waitFor(() => status() === 'Session description saved')
   assert.equal(calls.filter((c) => c.url === 'api/sessions/1/description/').length, 1)
@@ -138,19 +138,19 @@ test('Enter in the description input saves and Escape cancels', async () => {
 
 test('a failed description save is reported in the status line', async () => {
   await loadTable([ROW_A], { 'api/sessions/1/description/': () => ({ ok: false, error: 'too long' }) })
-  button(0, 1, 'Edit').click()
-  button(0, 1, 'Save').click()
+  button(0, SESSION_CELL_INDEX.DESCRIPTION, 'Edit').click()
+  button(0, SESSION_CELL_INDEX.DESCRIPTION, 'Save').click()
   await waitFor(() => status() === 'too long')
   assert.equal($('status').className, 'status error')
 })
 
 test('the timeout editor shows the current value in minutes and saves it', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 8, 'Edit').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Edit').click()
   const input = row(0).querySelector('.timeout-input')
   assert.equal(input.value, '120')
   input.value = '90'
-  button(0, 8, 'Save').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Save').click()
   await waitFor(() => status() === 'Timeout updated')
   const save = calls.find((c) => c.url === 'api/sessions/1/timeouts/')
   assert.deepEqual(JSON.parse(save.init.body), { timeToLiveMinutes: '90' })
@@ -158,12 +158,12 @@ test('the timeout editor shows the current value in minutes and saves it', async
 
 test('Enter and Escape work in the timeout editor', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 9, 'Edit').click()
+  button(0, SESSION_CELL_INDEX.IDLE_TIMEOUT, 'Edit').click()
   row(0).querySelector('.timeout-input').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }))
   await waitFor(() => !row(0).querySelector('.timeout-input'))
   assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), false)
 
-  button(0, 9, 'Edit').click()
+  button(0, SESSION_CELL_INDEX.IDLE_TIMEOUT, 'Edit').click()
   row(0).querySelector('.timeout-input').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }))
   await waitFor(() => status() === 'Timeout updated')
   const save = calls.find((c) => c.url === 'api/sessions/1/timeouts/')
@@ -172,25 +172,25 @@ test('Enter and Escape work in the timeout editor', async () => {
 
 test('a failed timeout save is reported in the status line', async () => {
   await loadTable([ROW_A], { 'api/sessions/1/timeouts/': () => ({ ok: false }) })
-  button(0, 8, 'Edit').click()
-  button(0, 8, 'Save').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Edit').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Save').click()
   await waitFor(() => status() === 'Could not update timeout')
   assert.equal($('status').className, 'status error')
 })
 
 test('cancelling the timeout editor restores the list without saving', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 8, 'Edit').click()
-  button(0, 8, 'Cancel').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Edit').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Cancel').click()
   await waitFor(() => !row(0).querySelector('.timeout-input'))
   assert.equal(calls.some((c) => c.url === 'api/sessions/1/timeouts/'), false)
 })
 
 test('shortening the TTL below the session age asks for confirmation before saving', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 8, 'Edit').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Edit').click()
   row(0).querySelector('.timeout-input').value = '30'
-  button(0, 8, 'Save').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Save').click()
   await waitFor(() => $('ttl-warning-dialog').open)
   assert.match($('ttl-warning-text').textContent, /logged out of the current Session Manager/)
   $('ttl-warning-confirm').click()
@@ -201,9 +201,9 @@ test('shortening the TTL below the session age asks for confirmation before savi
 
 test('cancelling the expiry warning leaves the timeout unchanged', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 8, 'Edit').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Edit').click()
   row(0).querySelector('.timeout-input').value = '30'
-  button(0, 8, 'Save').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Save').click()
   await waitFor(() => $('ttl-warning-dialog').open)
   $('ttl-warning-cancel').click()
   await waitFor(() => !$('ttl-warning-dialog').open)
@@ -213,9 +213,9 @@ test('cancelling the expiry warning leaves the timeout unchanged', async () => {
 
 test('dismissing the expiry warning with Escape counts as cancel', async () => {
   const calls = await loadTable([ROW_A])
-  button(0, 8, 'Edit').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Edit').click()
   row(0).querySelector('.timeout-input').value = '30'
-  button(0, 8, 'Save').click()
+  button(0, SESSION_CELL_INDEX.TIME_TO_LIVE, 'Save').click()
   await waitFor(() => $('ttl-warning-dialog').open)
   const cancelEvent = new window.Event('cancel', { cancelable: true })
   $('ttl-warning-dialog').dispatchEvent(cancelEvent)
