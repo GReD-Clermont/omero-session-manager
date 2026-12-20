@@ -176,7 +176,7 @@ def _delete_session(conn: BlitzGateway, session_id: int) -> JsonResponse:
     if session is None:
         return _json({"ok": False, "error": "Session not found"}, 404)
     if session.is_current(conn.c):
-        return _json({"ok": False, "error": "Cannot remove the current session"}, 400)
+        return _json({"ok": False, "error": "Cannot remove the current session"}, 403)
     try:
         session_manager.close_session(session)
     except Exception as exc:
@@ -211,7 +211,7 @@ def _create_session(request: HttpRequest, conn: BlitzGateway) -> JsonResponse:
         session = session_manager.create_session(time_to_live, time_to_idle, group, description)
     except Exception as exc:
         return _json({"ok": False, "error": _error_text(exc)}, 500)
-    return _json({"ok": True, "id": session.id, "description": description})
+    return _json({"ok": True, "id": session.id, "description": description}, 201)
 
 
 def _delete_sessions(request: HttpRequest, conn: BlitzGateway) -> JsonResponse:
