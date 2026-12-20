@@ -36,34 +36,42 @@ API
 
 .. list-table::
    :header-rows: 1
-   :widths: 10 30 60
+   :widths: 10 20 35 35
 
    * - Method
      - Path
      - Purpose
+     - Body
    * - GET
      - ``api/groups/``
      - list the user's groups
+     - 
    * - GET
      - ``api/sessions/``
      - list sessions (no UUID)
+     - 
    * - POST
      - ``api/sessions/``
-     - body ``{"description": "...", "timeToLiveMinutes": 60, "timeToIdleMinutes": 10, "group": "..."}``
+     - create a new session
+     - ``{"description": "...", "timeToLiveMinutes": 60, "timeToIdleMinutes": 10, "group": "..."}``
        (all optional; 0/empty = server default).
    * - PATCH
      - ``api/sessions/<id>/``
-     - body ``{"description": "...", "timeToLiveMinutes": 60, "timeToIdleMinutes": 10}``
+     - edit the description and/or timeout of the given session
+     - ``{"description": "...", "timeToLiveMinutes": 60, "timeToIdleMinutes": 10}``
        (any subset; at least one field required).
    * - DELETE
      - ``api/sessions/<id>/``
-     - close a single session (the current one is protected).
+     - close a single session (the current one is protected)
+     - 
    * - DELETE
      - ``api/sessions/``
-     - body ``{"ids": [1, 2]}`` — close multiple sessions (the current one is protected).
+     - close multiple sessions (the current one is protected)
+     - ``{"ids": [1, 2]}``
    * - POST
      - ``api/sessions/<id>/uuid/``
      - reveal one UUID
+     - 
 
 Tests
 -----
