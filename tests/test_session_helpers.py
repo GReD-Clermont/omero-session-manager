@@ -67,7 +67,7 @@ class FakeClient:
 
 
 class FakeSession:
-    def __init__(self, sid, uuid, message=None, started=0, group="mygroup"):
+    def __init__(self, sid, uuid, message=None, started=0, group="mygroup", user="user"):
         self.id = RType(sid)
         self.uuid = RType(uuid)
         self.message = RType(message) if message is not None else None
@@ -76,6 +76,7 @@ class FakeSession:
         self.timeToIdle = RType(600)
         self.userAgent = RType("OMERO.web")
         self.details = SimpleNamespace(group=SimpleNamespace(name=RType(group)))
+        self.owner = SimpleNamespace(omeName=RType(user))
 
 
 class SessionHelpersTest(unittest.TestCase):
@@ -110,6 +111,10 @@ class SessionHelpersTest(unittest.TestCase):
         no_group = FakeSession(1, "a")
         no_group.details = SimpleNamespace(group=None)
         self.assertEqual(Session(no_group).group_name, "")
+
+    def test_user_name(self):
+        session = Session(FakeSession(1, "a", user="ada"))
+        self.assertEqual(session.user_name, "ada")
 
     def test_get_description_error_propagates(self):
         client = FakeClient()

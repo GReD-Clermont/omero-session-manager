@@ -64,6 +64,11 @@ class Session:
         return self._unwrap(self._session.userAgent)
 
     @property
+    def user_name(self) -> str:
+        """Return the name of the user who owns this session."""
+        return self._unwrap(self._session.owner.omeName)
+
+    @property
     def group_name(self) -> str:
         """Return the name of the group this session belongs to."""
         details = self._unwrap(self._session.details)
@@ -96,15 +101,15 @@ class Session:
 
     def to_row(self, client: BaseClient) -> dict[str, Any]:
         """Describe this session for the client. The UUID is deliberately omitted."""
-        started = self.started
         return {
             "id": self.id,
+            "user": self.user_name,
             "group": self.group_name,
+            "userAgent": self.user_agent,
+            "description": self.get_description(get_session_service(client)),
+            "started": self.started,
             "timeToLive": self.time_to_live,
             "timeToIdle": self.time_to_idle,
-            "description": self.get_description(get_session_service(client)),
-            "userAgent": self.user_agent,
-            "started": started,
             "current": self.is_current(client),
         }
 

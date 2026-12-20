@@ -15,7 +15,7 @@ beforeEach(() => {
   installDom()
 })
 
-test('post decodes the csrftoken cookie into the X-CSRFToken header', async () => {
+test('requests decode the csrftoken cookie into the X-CSRFToken header', async () => {
   document.cookie = 'other=1'
   document.cookie = 'csrftoken=ab%2Bcd'
   const calls = mockFetch(() => ({ ok: true }))
@@ -23,7 +23,7 @@ test('post decodes the csrftoken cookie into the X-CSRFToken header', async () =
   assert.equal(calls[0].init.headers['X-CSRFToken'], 'ab+cd')
 })
 
-test('post sends an empty CSRF token when the cookie is missing', async () => {
+test('requests send an empty CSRF token when the cookie is missing', async () => {
   const calls = mockFetch(() => ({ ok: true }))
   await new Session({ id: 1 }).saveTimeout('timeToLiveMinutes', '10')
   assert.equal(calls[0].init.headers['X-CSRFToken'], '')
@@ -52,13 +52,13 @@ test('fetchSessions rejects with the server error message', async () => {
   await assert.rejects(SessionManager.fetchSessions(), { message: 'boom' })
 })
 
-test('post sends the CSRF token and a JSON body', async () => {
+test('session updates send the CSRF token and a JSON body', async () => {
   document.cookie = 'csrftoken=secret'
   const calls = mockFetch(() => ({ ok: true }))
   await new Session({ id: 7 }).saveTimeout('timeToLiveMinutes', '45')
   const { url, init } = calls[0]
-  assert.equal(url, 'api/sessions/7/timeouts/')
-  assert.equal(init.method, 'POST')
+  assert.equal(url, 'api/sessions/7/')
+  assert.equal(init.method, 'PATCH')
   assert.equal(init.headers['X-CSRFToken'], 'secret')
   assert.deepEqual(JSON.parse(init.body), { timeToLiveMinutes: '45' })
 })
@@ -91,7 +91,8 @@ test('fetchGroups rejects with a generic message when the server fails', async (
 test('create posts the payload and rejects with the server message', async () => {
   const calls = mockFetch(() => ({ ok: false, error: 'quota' }))
   await assert.rejects(SessionManager.create({ group: 'g' }), { message: 'quota' })
-  assert.equal(calls[0].url, 'api/sessions/create/')
+  assert.equal(calls[0].url, 'api/sessions/')
+  assert.equal(calls[0].init.method, 'POST')
   assert.deepEqual(JSON.parse(calls[0].init.body), { group: 'g' })
 })
 
@@ -100,10 +101,11 @@ test('create falls back to a generic message', async () => {
   await assert.rejects(SessionManager.create({}), { message: 'Could not create session' })
 })
 
-test('deleteMany posts the ids and returns the raw response', async () => {
+test('deleteMany sends the ids in a DELETE request and returns the raw response', async () => {
   const calls = mockFetch(() => ({ ok: true, closed: [3] }))
   const data = await SessionManager.deleteMany([3])
-  assert.equal(calls[0].url, 'api/sessions/delete/')
+  assert.equal(calls[0].url, 'api/sessions/')
+  assert.equal(calls[0].init.method, 'DELETE')
   assert.deepEqual(JSON.parse(calls[0].init.body), { ids: [3] })
   assert.deepEqual(data.closed, [3])
 })

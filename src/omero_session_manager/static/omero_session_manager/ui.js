@@ -87,15 +87,24 @@ class SessionRenderer {
   renderRow () {
     return el('tr', {}, [
       this.#selectCell(),
-      this.#descriptionCell(),
-      this.#uuidCell(),
+      this.#userCell(),
       this.#groupCell(),
       this.#userAgentCell(),
+      this.#descriptionCell(),
       this.#startedCell(),
       this.#endsAtCell(),
       this.#timeoutCell('timeToLive', 'timeToLiveMinutes'),
-      this.#timeoutCell('timeToIdle', 'timeToIdleMinutes')
+      this.#timeoutCell('timeToIdle', 'timeToIdleMinutes'),
+      this.#uuidCell()
     ])
+  }
+
+  /**
+   * Renders the user cell with the session owner's display name.
+   * @returns {HTMLTableCellElement} See above.
+   */
+  #userCell () {
+    return el('td', { textContent: this.session.user || 'unknown' })
   }
 
   /**
@@ -344,7 +353,7 @@ function renderRows (sessions) {
   updateRemoveButton()
   const bodyEl = $('sessions-body')
   if (sessions.length === 0) {
-    bodyEl.replaceChildren(el('tr', {}, [el('td', { colSpan: 9, textContent: 'No open sessions.' })]))
+    bodyEl.replaceChildren(el('tr', {}, [el('td', { colSpan: 10, textContent: 'No open sessions.' })]))
     return
   }
   bodyEl.replaceChildren(...sessions.map((session) => new SessionRenderer(session).renderRow()))
