@@ -4,7 +4,7 @@
 import json
 from typing import Any, Callable
 
-from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed, JsonResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from omero.gateway import BlitzGateway, ExperimenterWrapper
